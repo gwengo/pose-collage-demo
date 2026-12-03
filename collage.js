@@ -229,7 +229,6 @@ function layTorn(ctx, ps, r, people) {
     const k = inks.reduce((a, v, i) => v.ink > inks[a].ink ? i : a, 0);
     [sheets[k], sheets[last]] = [sheets[last], sheets[k]];
   }
-  const small = makeCanvas(MW, MH), sctx = small.getContext("2d");
   const owner = new Uint8Array(MW * MH);                 // which sheet shows at each place, counted from 0. The bottom sheet is everywhere to begin with
   sheets.forEach((p, d) => {
     const sheet = makeCanvas(W, H), g = sheet.getContext("2d"), k = Math.max(W / p.whole.width, H / p.whole.height) * 1.001;
@@ -264,21 +263,24 @@ function layTorn(ctx, ps, r, people) {
       // the white core. A thin band that comes and goes, and a wider lip on the side the paper was pulled toward
       const thin = fbm(r, [30, 80, 200]), lip = fbm(r, [18, 50]);
       const pull = between(r, 0, 2 * Math.PI), by = between(r, 12, 26) / 2, sx = Math.round(by * Math.cos(pull)), sy = Math.round(by * Math.sin(pull));
-      const im = sctx.createImageData(MW, MH), px = im.data, core = new Uint8Array(MW * MH);
+      const core = new Uint8Array(MW * MH);
       for (let y = 0; y < MH; y++) for (let x = 0, i = y * MW; x < MW; x++, i++) {
         if (hole[i]) continue;                                   // torn away, so what is underneath shows
-        const o = i * 4, xx = x - sx, yy = y - sy;
+        owner[i] = d;
+        const xx = x - sx, yy = y - sy;
         const pulled = xx >= 0 && xx < MW && yy >= 0 && yy < MH && hole[yy * MW + xx] && lip[i] > -0.3;
-        px[o] = CORE[0]; px[o + 1] = CORE[1]; px[o + 2] = CORE[2]; px[o + 3] = 255;
         if (pulled || far[i] * 2 <= 1 + 8 * thin[i]) core[i] = 1;
       }
-      // first cut the sheet to what is kept, then lay the white core over its torn edge
-      sctx.putImageData(im, 0, 0);
-      g.imageSmoothingEnabled = false;
-      g.globalCompositeOperation = "destination-in"; g.drawImage(small, 0, 0, W, H);
-      for (let i = 0; i < core.length; i++) { if (!hole[i]) owner[i] = d; if (!core[i]) px[i * 4 + 3] = 0; }
-      sctx.putImageData(im, 0, 0);
-      g.globalCompositeOperation = "source-over"; g.drawImage(small, 0, 0, W, H);
+      // Cut the sheet and lay the white core on its torn edge, pixel by pixel in the sheet's own picture.
+      // (An earlier version drew a small mask canvas, changed it and drew it again. Safari used the
+      // changed mask for both, which wiped every sheet but the bottom one.)
+      const pic = g.getImageData(0, 0, W, H), q = pic.data;
+      for (let y = 0; y < H; y++) for (let x = 0, o = y * W * 4, row = (y >> 1) * MW; x < W; x++, o += 4) {
+        const i = row + (x >> 1);
+        if (hole[i]) q[o + 3] = 0;
+        else if (core[i]) { q[o] = CORE[0]; q[o + 1] = CORE[1]; q[o + 2] = CORE[2]; q[o + 3] = 255; }
+      }
+      g.putImageData(pic, 0, 0);
     }
     ctx.drawImage(sheet, 0, 0);
   });

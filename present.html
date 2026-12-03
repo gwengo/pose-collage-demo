@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The presentation</title>
+<link rel="icon" href="data:,">
+<!--
+  The deck. Three minutes. One idea a slide, very few words, all of them large enough to
+  read from the back of a room, and motion where it says something.
+
+  Next    right arrow, down arrow, page down, space, or a click
+  Back    left arrow, up arrow, page up, shift and space
+  Home, End  the first and the last slide
+  F       full screen              T  a clock that counts up and turns pink at three minutes
+  Escape  when the demo has the keyboard, hands it back to the deck
+
+  Every slide has its own address (present.html#rules), so a reload or a link lands on it.
+  The process slide (data-steps) is walked through in steps. Next moves to its next step
+  until there are none left.
+
+  The title and the two rules come from piece.js. Sizes are in --u, one hundredth of a
+  16 by 9 stage fitted inside the window, so it looks the same on any projector. Nothing
+  that has to be read is under 1.7u (about 33 pixels on a 1080p screen). Slides fade one
+  into the next. Motion is used only where it tells the story (see "motion" in the styles)
+  and stops for anyone whose device asks for less of it.
+-->
+<style>
+:root { --paper: #f4f2ee; --ink: #111; --cobalt: #244ec4; --yellow: #ffd400; --pink: #ff5fa2;
+  --sans: "Helvetica Neue", Helvetica, Arial, sans-serif; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --serif: Didot, "Bodoni 72", "Bodoni MT", "Playfair Display", Georgia, "Times New Roman", serif;
+  --u: min(1vw, 1.7778vh); --b: max(2px, calc(var(--u) * .16)); --ease: cubic-bezier(.2, .7, .2, 1);
+  /* the grid. Every slide keeps the same left and right edge, the same line for its small label, and the same bottom edge */
+  --edge: calc(var(--u) * 7); --top: calc(var(--u) * 9.5); --foot: calc(var(--u) * 6); }
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+p, ol, ul, blockquote, figure, h1, h2, h3 { margin: 0; padding: 0; font-weight: inherit; } ol, ul { list-style: none; }
+:focus-visible { outline: calc(var(--u) * .25) solid var(--pink); outline-offset: calc(var(--u) * .25); }
+[tabindex="-1"]:focus { outline: 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* a slide. Paper by default, and three other grounds for rhythm. --hi is the marker, --hi-ink the words on it */
+section { --bg: var(--paper); --fg: var(--ink); --accent: var(--cobalt); --hi: var(--yellow); --hi-ink: var(--ink);
+  background: var(--bg); color: var(--fg); min-height: 100vh; position: relative; display: flex; flex-direction: column; justify-content: flex-start; gap: calc(var(--u) * 2.8);
+  padding: var(--top) var(--edge) var(--foot); font-size: calc(var(--u) * 3); line-height: 1.2; }
+section.dark { --bg: #101010; --fg: #fff; --accent: var(--yellow); }
+section.blue { --bg: var(--cobalt); --fg: #fff; --accent: var(--yellow); }
+section.sun { --bg: var(--yellow); --fg: var(--ink); --accent: var(--cobalt); --hi: var(--ink); --hi-ink: var(--yellow); }
+section > * { width: min(100%, calc(var(--u) * 86)); margin-left: auto; margin-right: auto; }
+.js, .js body { height: 100%; overflow: hidden; }
+/* the slide coming on fades in over the one going off, which holds until it is covered. No dip to black between them */
+.js section { position: absolute; inset: 0; min-height: 0; overflow: hidden; opacity: 0; visibility: hidden; transition: opacity 0s linear .5s, visibility 0s linear .5s; }
+.js section.on { opacity: 1; visibility: visible; transition: opacity .5s ease; z-index: 1; }
+.center { align-items: center; justify-content: center; text-align: center; padding-top: var(--foot); }
+.foot { margin-top: auto; }      /* a supporting line, held on the bottom edge */
+
+/* the few kinds of words. Heavy sans for anything that is a sentence. The serif italic only for single words set very large */
+.kick { font: 500 calc(var(--u) * 1.9) var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+.say { font-size: calc(var(--u) * 6.2); line-height: 1.04; font-weight: 700; letter-spacing: -.04em; text-wrap: balance; max-width: calc(var(--u) * 80); margin-left: max(0px, calc((100% - var(--u) * 86) / 2)); }
+.two .say { margin-left: 0; }
+.shout { font-size: calc(var(--u) * 12.4); line-height: .86; font-weight: 800; letter-spacing: -.055em; text-transform: uppercase; }
+.shout em, .ser { font-family: var(--serif); font-style: italic; font-weight: 400; text-transform: none; letter-spacing: -.03em; color: var(--accent); }
+.sub { font-size: calc(var(--u) * 3.2); font-weight: 500; letter-spacing: -.02em; }
+.cite { font: 500 calc(var(--u) * 1.7) var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.pose { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: -.03em; color: var(--accent); }
+.modern { font-weight: 800; text-transform: uppercase; letter-spacing: -.05em; }
+.wordmark { font-size: calc(var(--u) * 16); line-height: .82; letter-spacing: -.045em; text-align: left; width: auto; }
+.wordmark .pose { display: block; font-size: 1.04em; margin-bottom: .04em; }
+.wordmark .modern { display: inline-block; padding: .06em .1em .02em; margin-left: -.1em; background: linear-gradient(var(--yellow), var(--yellow)) no-repeat 0 50% / 100% 100%; color: var(--ink); }
+.wordmark.mid { font-size: calc(var(--u) * 10); }
+/* the marker. A solid block behind the words, so they read from far off */
+mark { color: var(--hi-ink); background: linear-gradient(var(--hi), var(--hi)) no-repeat 0 55% / 100% 88%; padding: 0 .1em; margin: 0 -.1em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.corner { position: absolute; left: var(--edge); top: calc(var(--u) * 3.4); width: auto; margin: 0; font-size: calc(var(--u) * 1.6); z-index: 3; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 5); align-items: start; }
+.two > div { display: grid; gap: calc(var(--u) * 2.6); }
+
+/* ---- motion. Slides fade one into the next and nothing moves just to arrive. Motion is kept
+   for the places where it tells part of the story. The marker landing on the mission's own
+   words, the line that joins two ends, LeWitt's lines being drawn, and the four steps of the process ---- */
+@keyframes sweep { from { background-size: 0% var(--h, 88%); color: var(--fg); } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.on mark.tell { animation: sweep .9s var(--ease) both; animation-delay: var(--d, 1s); }
+
+/* hello and thank you */
+.pre { font: italic calc(var(--u) * 5) var(--serif); letter-spacing: -.02em; }
+.url { font: 500 calc(var(--u) * 2.8) var(--mono); background: var(--ink); color: #fff; padding: .5em .9em; width: auto; }
+
+/* the prompt. Two ends and the line between them */
+.conduit { display: block; height: calc(var(--u) * 3); overflow: visible; }
+.conduit line { stroke: var(--accent); stroke-width: 6; stroke-dasharray: 1; }
+.conduit circle { fill: var(--fg); transform-box: fill-box; transform-origin: center; }
+
+.on .conduit line { animation: draw 1.2s ease-in-out both .6s; }
+
+/* our three criteria, told one at a time. Each press lights a word and says what it means. The ones still to come wait, dim */
+.beats { display: grid; }
+.beat { display: grid; grid-template-columns: calc(var(--u) * 43) 1fr; gap: calc(var(--u) * 3); align-items: center; padding: calc(var(--u) * 1.5) 0; border-top: var(--b) solid var(--ink); opacity: .2; transition: opacity .5s ease; }
+.beat:last-child { border-bottom: var(--b) solid var(--ink); }
+.beat b { font-size: calc(var(--u) * 7); line-height: 1; font-weight: 800; letter-spacing: -.055em; }
+.beat:nth-child(2) b { font: italic 400 calc(var(--u) * 7.8) / 1 var(--serif); letter-spacing: -.03em; color: var(--accent); }
+.beat mark { background-position: 0 50%; background-size: 100% 100%; padding: .04em .14em; margin: 0 -.14em; }
+.beat p { font-size: calc(var(--u) * 3.7); line-height: 1.05; font-weight: 700; letter-spacing: -.035em; text-wrap: balance; opacity: 0; transition: opacity .5s ease; }
+.beat[data-state="active"], .beat[data-state="done"] { opacity: 1; }
+.beat[data-state="active"] p, .beat[data-state="done"] p { opacity: 1; transition-delay: .15s; }
+
+/* a slide in two halves that meet in the middle. Who we are, and the two rules */
+.split { flex-direction: row; padding: 0; gap: 0; }
+.split > div { width: 50%; margin: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-start; gap: calc(var(--u) * 2.8); padding: var(--top) calc(var(--u) * 6) var(--foot) var(--edge); }
+.split > .r { padding-left: calc(var(--u) * 8); }
+.split .ink { background: var(--ink); color: #fff; } .split .blue { background: var(--cobalt); color: #fff; }
+.split .name { font: 500 calc(var(--u) * 2.1) var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.seam { position: absolute; left: 50%; top: calc(var(--u) * 26); width: calc(var(--u) * 9); height: calc(var(--u) * 9); margin: calc(var(--u) * -4.5) 0 0 calc(var(--u) * -4.5); border-radius: 50%; background: var(--yellow); color: var(--ink); display: grid; place-items: center; z-index: 2; }
+.seam svg { display: block; width: 64%; height: 64%; fill: none; stroke: var(--ink); stroke-width: 16; stroke-linecap: butt; stroke-linejoin: miter; }
+.craft { font-size: calc(var(--u) * 7.4); line-height: .9; font-weight: 800; letter-spacing: -.05em; text-transform: uppercase; }
+.craft.ser { font: italic 400 calc(var(--u) * 13) / .9 var(--serif); letter-spacing: -.03em; text-transform: none; color: var(--cobalt); }
+#us .corner { color: #fff; } #us .corner .pose { color: var(--yellow); } #us .seam { top: calc(var(--u) * 21); }
+.rule { font-size: calc(var(--u) * 5.6); line-height: 1.02; font-weight: 700; letter-spacing: -.04em; text-wrap: balance; }
+.blue .rule { font-size: calc(var(--u) * 4.5); line-height: 1.06; }
+
+/* the piece, and the poster as the picture of it */
+.tags { display: flex; gap: calc(var(--u) * 1.6); }
+.tag { font-size: calc(var(--u) * 3.2); font-weight: 700; letter-spacing: -.02em; background: #fff; color: var(--ink); border: var(--b) solid var(--ink); padding: .3em .7em; box-shadow: calc(var(--u) * .5) calc(var(--u) * .5) 0 var(--ink); }
+.tag + .tag { box-shadow: calc(var(--u) * .5) calc(var(--u) * .5) 0 var(--pink); }
+.poster img { display: block; width: 100%; height: auto; border: var(--b) solid var(--ink); box-shadow: calc(var(--u) * 1) calc(var(--u) * 1) 0 var(--yellow); transform: rotate(2deg); }
+
+/* LeWitt. Lines in four directions, drawn while the sentence is read */
+.walls { display: block; width: 100%; height: auto; max-height: calc(var(--u) * 34); }
+.walls line { stroke: var(--fg); stroke-width: 2.6; stroke-dasharray: 1; }
+.on .walls line { animation: draw .9s ease-out both; animation-delay: calc(var(--n) * 22ms + .5s); }
+
+/* ---- the process. Four named steps on one stage. The step being told is large, the ones
+   already told sit small beside it, and the ones to come wait as a name ---- */
+#process { padding-top: calc(var(--u) * 7.6); padding-bottom: calc(var(--u) * 3.2); gap: calc(var(--u) * 1.8); }
+.steps { flex: 1; min-height: 0; display: flex; gap: calc(var(--u) * 2.4); }
+.step { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 1.4); opacity: .34; transition: flex-grow .9s var(--ease), opacity .6s; }
+.step h3 { display: grid; gap: .1em; font-size: calc(var(--u) * 1.9); line-height: 1; font-weight: 800; letter-spacing: -.035em; text-transform: uppercase; white-space: nowrap; transition: font-size .9s var(--ease); }
+.step h3 b { font: 500 calc(var(--u) * 1.7) var(--mono); letter-spacing: .06em; color: var(--accent); }
+.step .body { flex: 1; min-height: 0; container-type: size; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .6s; }
+.gfx { width: min(100cqw, 150cqh); aspect-ratio: 3 / 2; position: relative; perspective: calc(var(--u) * 140); }
+.step[data-state="todo"] { flex-grow: 1.15; }
+.step[data-state="done"] { flex-grow: 1.9; opacity: 1; }
+.step[data-state="active"] { flex-grow: 8; opacity: 1; } .step[data-state="active"] h3 { font-size: calc(var(--u) * 5.4); }
+.step[data-state="all"] { flex-grow: 1; opacity: 1; } .step[data-state="all"] h3 { font-size: calc(var(--u) * 3.4); }
+.step:not([data-state="todo"]) .body { opacity: 1; }
+.caps { position: relative; height: calc(var(--u) * 7.4); }
+.caps p { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; font-size: calc(var(--u) * 3.3); line-height: 1.1; font-weight: 600; letter-spacing: -.025em; text-wrap: balance; opacity: 0; transition: opacity .5s; }
+#process[data-step="1"] .caps p:nth-child(1), #process[data-step="2"] .caps p:nth-child(2), #process[data-step="3"] .caps p:nth-child(3), #process[data-step="4"] .caps p:nth-child(4), #process[data-step="5"] .caps p:nth-child(5) { opacity: 1; transition-delay: .35s; }
+/* things that take turns. Only the first shows until its step is the one being told */
+.cyc > * { opacity: 0; } .cyc > :first-child { opacity: 1; }
+[data-state="active"] .cyc > * { opacity: 0; animation: cyc 9s linear infinite; animation-delay: calc(var(--k) * 1.8s + .5s); }
+@keyframes cyc { 0% { opacity: 0; } 2%, 20% { opacity: 1; } 22%, 100% { opacity: 0; } }
+/* 01 engage. The camera's view of two people, moving through the five poses of a real card, and the ten seconds running out */
+.gfx svg.view { display: block; width: 100%; height: 100%; background: #000; outline: var(--b) solid #444; }
+.view .ten { fill: var(--yellow); transform-box: fill-box; transform-origin: 0 50%; }
+[data-state="active"] .view .ten { animation: fill 9s linear infinite .5s; }
+@keyframes fill { from { transform: scaleX(0); } }
+/* 02 capture. The pose as the camera saw it, and the same pose laid over the work that stands the same way */
+.capture { display: flex; justify-content: center; }
+.capture .side { display: none; flex-direction: column; justify-content: center; gap: calc(var(--u) * 1.4); min-width: 0; }
+.cam { position: relative; aspect-ratio: 900 / 385; background: #000; outline: var(--b) solid #444; }
+.cam svg, .big .work { position: absolute; inset: 0; width: 100%; height: 100%; }
+.minis { display: grid; grid-template-columns: repeat(5, 1fr); gap: calc(var(--u) * .9); }
+.big { position: relative; height: 100%; aspect-ratio: 1; outline: var(--b) solid #444; }
+[data-state="active"] .capture { width: 100cqw; height: 100cqh; aspect-ratio: auto; display: grid; grid-template-columns: 1fr min(100cqh, 52cqw); gap: calc(var(--u) * 2.4); align-items: center; }
+[data-state="active"] .capture .side { display: flex; }
+[data-state="active"] .big { width: 100%; height: auto; }
+.work { position: relative; aspect-ratio: 1; background: url(present-works.jpg) calc(var(--k) * 25%) 0 / 500% 100%; }
+.work svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.minis .work::after { content: ""; position: absolute; inset: 0; outline: calc(var(--b) * 1.6) solid var(--yellow); opacity: 0; }
+[data-state="active"] .minis .work::after { animation: cyc 9s linear infinite; animation-delay: calc(var(--k) * 1.8s + .5s); }
+[data-state="active"] .big .work svg { animation: settle 9s var(--ease) infinite; animation-delay: calc(var(--k) * 1.8s + .5s); }
+@keyframes settle { 0%, 3% { opacity: 0; transform: translateY(-9%) scale(1.3); } 9%, 100% { opacity: 1; transform: none; } }
+/* 03 collage. Small, it is the poster. Told large, it is the act. The five works are pasted
+   down as sheets, one over the other, and then torn open from where the two people stood,
+   white paper showing along the tear, until the poster is all there is */
+.sheet, .act { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; outline: var(--b) solid #000; box-shadow: calc(var(--u) * .7) calc(var(--u) * .7) 0 var(--yellow); }
+.act { display: none; background: #1d1d1d; overflow: hidden; }
+[data-state="active"] .act { display: block; } [data-state="active"] .collage .sheet { visibility: hidden; }
+.act svg, .act .hole { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.act .hole { background: url(present-poster.jpg) center / cover; clip-path: var(--open); } .act .hole.rim { background: #fff; }
+.act .paste { transform-box: fill-box; transform-origin: center; }
+[data-state="active"] .act .paste { animation: paste .6s var(--ease) both; animation-delay: calc(var(--k) * .42s + .35s); }
+@keyframes paste { from { opacity: 0; transform: translateY(-70%) rotate(-14deg) scale(1.15); } }
+[data-state="active"] .act .hole { animation: tear 1.8s cubic-bezier(.6, 0, .2, 1) both; animation-delay: calc(var(--j) * .3s + 2.9s); }
+@keyframes tear { from { clip-path: var(--shut); } }
+/* 04 print. The card, turning from the poster on its front to the poses on its back */
+.card3d { position: absolute; inset: 3%; transform-style: preserve-3d; transform: rotateY(180deg); }
+.card3d img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 0 0 var(--b) #000; }
+.card3d img + img { transform: rotateY(180deg); background: #fff; }
+[data-state="active"] .card3d { animation: flip 8s var(--ease) infinite .3s; }
+@keyframes flip { 0%, 32% { transform: rotateY(0); } 44%, 88% { transform: rotateY(180deg); } 100% { transform: rotateY(360deg); } }
+
+/* where it runs, from a room down to a pocket */
+.devices { display: grid; grid-template-columns: 1.5fr 1.15fr .8fr; gap: calc(var(--u) * 5); align-items: end; margin-top: auto; }
+
+.devices li { display: grid; gap: calc(var(--u) * 1.6); justify-items: center; }
+.devices svg { display: block; width: 100%; max-height: calc(var(--u) * 16); height: auto; overflow: visible; }
+.devices svg * { fill: none; stroke: var(--fg); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
+.devices svg .hot { stroke: var(--accent); } .devices svg .warm { stroke: var(--pink); }
+.devices b { font-size: calc(var(--u) * 3.4); letter-spacing: -.03em; line-height: 1; white-space: nowrap; }
+/* one model, two jobs */
+.jobs { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 5); align-items: start; }
+.job { display: grid; gap: calc(var(--u) * 1.2); border-top: var(--b) solid var(--fg); padding-top: calc(var(--u) * 1.8); }
+.job b { font-size: calc(var(--u) * 10.5); line-height: .9; font-weight: 800; letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
+.job:first-child b { font: italic 400 calc(var(--u) * 10.5) / .9 var(--serif); letter-spacing: -.03em; color: var(--accent); }
+.job span { font-size: calc(var(--u) * 3.1); font-weight: 500; letter-spacing: -.02em; }
+#model .sub b { color: var(--accent); font-variant-numeric: tabular-nums; }
+
+/* the demo, as large as it will go */
+#demo { padding: calc(var(--u) * 1.6) calc(var(--u) * 2) calc(var(--u) * 1.4); gap: calc(var(--u) * 1); justify-content: flex-start; }
+#demo > * { width: 100%; }
+#screen { flex: 1; min-height: 0; position: relative; overflow: hidden; background: var(--paper); }
+#screen iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: var(--paper); }
+#screen video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.bar { display: flex; gap: calc(var(--u) * 1); align-items: center; }
+.bar button, .bar a { font: 600 calc(var(--u) * 1.2) var(--sans); color: var(--fg); background: none; border: 1px solid #666; border-radius: 0; padding: .5em .9em; cursor: pointer; text-decoration: none; }
+.bar button:hover:not(:disabled), .bar a:hover { background: var(--yellow); color: var(--ink); border-color: var(--yellow); }
+.bar button:disabled { opacity: .4; cursor: default; }
+.bar .gap { margin-left: auto; margin-right: calc(var(--u) * 8); font: calc(var(--u) * 1) var(--mono); color: #aaa; border: 0; padding: 0; }
+
+/* where you are. For the presenter only. A hairline along the bottom and a small count */
+#line { position: fixed; left: 0; bottom: 0; height: calc(var(--u) * .35); width: 0; background: var(--pink); transition: width .35s var(--ease); z-index: 5; }
+#count, #clock { position: fixed; bottom: calc(var(--u) * 1.2); font: calc(var(--u) * 1.1) var(--mono); letter-spacing: .08em; color: #888; z-index: 5; mix-blend-mode: difference; }
+#count { right: calc(var(--u) * 2); } #clock { left: calc(var(--u) * 2); font-variant-numeric: tabular-nums; } #clock.over { color: var(--pink); mix-blend-mode: normal; }
+html:not(.js) #line, html:not(.js) #count { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .on *, .on { animation: none !important; transition: none !important; } #line { transition: none; }
+  [data-state="active"] .cyc > :first-child { opacity: 1; }
+}
+@media print { section { display: flex !important; position: relative !important; page-break-after: always; } #line, #count, #clock { display: none; } }
+</style>
+</head>
+<body>
+<main id="deck">
+
+<!-- 1. hello -->
+<section id="hello" class="center" aria-label="Hello">
+  <p class="pre">Hello, we're</p>
+  <h1 class="wordmark" data-title style="--d:.45s" tabindex="-1"></h1>
+</section>
+
+<!-- 2. MoMA's mission. Word for word from moma.org/about/mission-statement -->
+<section id="mission" aria-label="MoMA's mission">
+  <p class="kick" tabindex="-1">We started with MoMA's mission</p>
+  <blockquote class="say" cite="https://www.moma.org/about/mission-statement/">“The Museum of Modern Art <mark class="tell" style="--d:.9s">connects people</mark> from around the world to the art of our time.”</blockquote>
+</section>
+
+<!-- 3. the prompt -->
+<section id="prompt" class="blue" aria-label="The prompt">
+  <p class="kick" tabindex="-1">Then the prompt</p>
+  <h2 class="shout"><em style="display:block">Create</em> <span style="display:block">Connections</span></h2>
+  <svg class="conduit" viewBox="0 0 860 30" aria-hidden="true"><line x1="14" y1="15" x2="846" y2="15" pathLength="1"/><circle cx="14" cy="15" r="13"/><circle cx="846" cy="15" r="13"/></svg>
+  <p class="sub foot">“A conduit with something on either end.”</p>
+</section>
+
+<!-- 4. our own criteria. Three presses, one word each -->
+<section id="criteria" data-steps="3" aria-label="Our criteria">
+  <p class="kick" tabindex="-1">So we set our own criteria</p>
+  <ol class="beats" aria-live="polite">
+    <li class="beat"><b>Authorship</b><p>You make it. No two posters are the same.</p></li>
+    <li class="beat"><b>Impact</b><p>You move, and the work moves with you.</p></li>
+    <li class="beat"><b><mark>Proof</mark></b><p>You leave with a record of your connection.</p></li>
+  </ol>
+  <p class="sub foot">To connect people to each other, and to the work.</p>
+</section>
+
+<!-- 5. who we are -->
+<section id="us" class="split" aria-label="Who we are">
+  <div class="l ink"><p class="name" tabindex="-1">Pete Cybriwsky</p><p class="craft">Creative tech</p></div>
+  <div class="r"><p class="name">Gwen Goins</p><p class="craft ser">Collage</p></div>
+  <i class="seam" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M50 12v76M12 50h76"/></svg></i>
+</section>
+
+<!-- 6. the piece -->
+<section id="built" aria-label="The piece">
+  <p class="kick" tabindex="-1">So we built</p>
+  <div class="two" style="grid-template-columns: 1fr 1.2fr">
+    <div>
+      <h2 class="wordmark mid" data-title style="--d:.3s"></h2>
+      <p class="tags"><span class="tag">In person</span><span class="tag">Online</span></p>
+    </div>
+    <figure class="poster drop"><img src="present-poster.jpg" width="1500" height="1000" alt="A torn poster. Pencil drawn ice skaters by Max Beckmann show through holes torn in sepia street photographs."></figure>
+  </div>
+</section>
+
+<!-- 7. LeWitt -->
+<section id="lewitt" aria-label="Sol LeWitt">
+  <p class="kick" tabindex="-1">Guided by Sol LeWitt</p>
+  <div class="two" style="grid-template-columns: 1.2fr 1fr">
+    <div>
+      <blockquote class="say">“The idea becomes a machine that makes the art.”</blockquote>
+      <p class="cite">Sol LeWitt, 1967</p>
+    </div>
+    <svg class="walls" id="walls" viewBox="0 0 420 420" aria-hidden="true"></svg>
+  </div>
+</section>
+
+<!-- 8. the two rules, from piece.js -->
+<section id="rules" class="split" aria-label="The two rules">
+  <div class="l"><p class="name" tabindex="-1">A rule for two people</p><p class="rule" data-rule="people"></p></div>
+  <div class="r blue"><p class="name">A rule for the machine</p><p class="rule" data-rule="machine"></p></div>
+  <i class="seam" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M8 50h76M54 18l32 32-32 32"/></svg></i>
+</section>
+
+<!-- 9. how it goes, in four named steps on one stage. Five presses. Each step, then all four side by side -->
+<section id="process" class="dark" data-steps="5" aria-label="How it works, in four steps">
+  <ol class="steps">
+    <li class="step"><h3 tabindex="-1"><b>01</b>Engage</h3><div class="body"><div class="gfx" id="gEngage"></div></div></li>
+    <li class="step"><h3><b>02</b>Capture</h3><div class="body"><div class="gfx capture" id="gCapture"></div></div></li>
+    <li class="step"><h3><b>03</b>Collage</h3><div class="body"><div class="gfx collage" id="gCollage"><img class="sheet" src="present-poster.jpg" alt="The five works torn into one poster."></div></div></li>
+    <li class="step"><h3><b>04</b>Print</h3><div class="body"><div class="gfx"><div class="card3d"><img src="present-poster.jpg" alt="The front of the postcard, the poster."><img src="present-back.jpg" alt="The back of the postcard, each pose beside the work it matched."></div></div></div></li>
+  </ol>
+  <div class="caps" aria-live="polite">
+    <p>Two people connect for ten seconds.</p>
+    <p>The machine reads each pose and finds the work in MoMA's collection that stands the same way.</p>
+    <p>It tears those five works into one poster.</p>
+    <p>You both leave with a postcard. The poster on the front, your poses on the back.</p>
+    <p>Ten seconds in. A record of your connection out.</p>
+  </div>
+</section>
+
+<!-- 10. access. The web version is part of the piece, not an afterthought -->
+<section id="access" aria-label="Beyond the museum's walls">
+  <p class="kick" tabindex="-1">Not an afterthought</p>
+  <h2 class="say" style="font-size: calc(var(--u) * 6.4)">Built to reach <mark>beyond the museum's walls.</mark></h2>
+  <ol class="devices">
+    <li><svg viewBox="0 0 300 170" aria-hidden="true"><rect x="6" y="6" width="288" height="158" pathLength="1"/><rect class="hot" x="96" y="30" width="108" height="66" pathLength="1"/><circle class="warm" cx="118" cy="112" r="9" pathLength="1"/><path class="warm" d="M118 121v26M104 132h28M118 147l-9 17M118 147l9 17" pathLength="1"/><circle class="warm" cx="182" cy="112" r="9" pathLength="1"/><path class="warm" d="M182 121v26M168 132h28M182 147l-9 17M182 147l9 17" pathLength="1"/></svg><b>In the gallery</b></li>
+    <li><svg viewBox="0 0 230 150" aria-hidden="true"><rect x="30" y="8" width="170" height="112" rx="6" pathLength="1"/><path d="M6 142h218l-22-22H28z" pathLength="1"/><circle class="hot" cx="115" cy="20" r="3.5" pathLength="1"/></svg><b>On any webcam</b></li>
+    <li><svg viewBox="0 0 110 150" aria-hidden="true"><rect x="22" y="6" width="66" height="138" rx="12" pathLength="1"/><circle class="hot" cx="55" cy="20" r="3.5" pathLength="1"/></svg><b>On your phone</b></li>
+  </ol>
+</section>
+<section id="model" class="dark" aria-label="One pose model, two jobs">
+  <p class="kick" tabindex="-1">One pose model, two jobs</p>
+  <div class="jobs">
+    <div class="job"><b>Live</b><span>on you, in your browser</span></div>
+    <div class="job"><b data-count="96016">96,016</b><span>works, scanned ahead of time</span></div>
+  </div>
+  <p class="sub foot">Claude read <b data-count="38834">38,834</b> of them before anyone stepped up.</p>
+</section>
+
+<!-- 11. back to the mission -->
+<section id="circle" class="sun" aria-label="Back to the mission">
+  <p class="kick" tabindex="-1">Back to MoMA's mission</p>
+  <h2 class="shout" style="font-size: calc(var(--u) * 10)">Access <em>is</em> connection.</h2>
+  <p class="say foot" style="font-size: calc(var(--u) * 3.8)">“…connects <mark class="tell" style="--d:.9s">people from around the world</mark> to the art of our time.”</p>
+</section>
+
+<!-- 12. thank you -->
+<section id="thanks" class="center" aria-label="Thank you">
+  <h2 class="wordmark" data-title style="font-size: calc(var(--u) * 12)" tabindex="-1"></h2>
+  <p class="pre">Thank you.</p>
+  <p class="url">pcybriwsky.github.io/pose-collage-demo</p>
+</section>
+
+<!-- after the last beat. The piece itself, with two stand in figures and no camera -->
+<section id="demo" class="dark" aria-label="The live demo">
+  <div id="screen">
+    <iframe id="live" title="The piece, running with two stand in figures and no camera"></iframe>
+    <video id="rec" controls playsinline hidden></video>
+  </div>
+  <nav class="bar" aria-label="The demo">
+    <button type="button" id="againBtn" tabindex="-1">Run it again</button>
+    <a id="camLink" target="_blank" rel="noopener">Open with a real camera</a>
+    <button type="button" id="recBtn" disabled>No recording yet</button>
+    <a id="cardLink" target="_blank" rel="noopener">Open a shared card</a>
+    <span class="gap" id="link"></span>
+  </nav>
+</section>
+
+</main>
+<i id="line" aria-hidden="true"></i>
+<span id="count" aria-hidden="true"></span>
+<span id="clock" hidden></span>
+<p class="sr" id="sr" aria-live="polite"></p>
+
+<script type="module" src="present.js"></script>
+</body>
+</html>
