@@ -220,6 +220,16 @@ function useFile(url, name = url) {
 // of them. ?cam=iphone opens the first camera with that word in its name, and the last
 // camera chosen with the button is remembered.
 let cams = [], camId = null;
+// the button is made here if the page did not come with one, so an old copy of the page still gets it
+const camBtn = $("camBtn") || $("hint").insertAdjacentElement("beforebegin", Object.assign(document.createElement("button"), { id: "camBtn", type: "button", hidden: true }));
+async function listCameras() {
+  cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+  const name = (cams.find(d => d.deviceId === camId) || {}).label || "this one";
+  camBtn.hidden = source !== video;
+  camBtn.textContent = cams.length > 1 ? `Camera. ${name}. Click for the next of ${cams.length}`
+    : `Camera. ${name}. No other camera found, click to look again`;
+}
+if (navigator.mediaDevices) navigator.mediaDevices.addEventListener("devicechange", () => { if (source === video) listCameras().catch(() => {}); });
 async function openCamera(deviceId) {
   const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
   const stream = await navigator.mediaDevices.getUserMedia({ video: deviceId ? { ...size, deviceId: { exact: deviceId } } : { ...size, facingMode: "user" }, audio: false });
@@ -229,13 +239,12 @@ async function openCamera(deviceId) {
   source = video;
   const track = stream.getVideoTracks()[0];
   camId = track.getSettings().deviceId || deviceId;
-  cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
-  $("camBtn").hidden = cams.length < 2;
-  $("camBtn").textContent = `Camera. ${track.label || "unnamed"}`;
+  await listCameras();
   state.smooth = []; state.merge = null;
 }
-$("camBtn").addEventListener("click", async e => {
+camBtn.addEventListener("click", async e => {
   e.currentTarget.blur();
+  await listCameras().catch(() => {});                   // a phone plugged in after the page loaded shows up now
   if (cams.length < 2) return;
   const next = cams[(cams.findIndex(d => d.deviceId === camId) + 1) % cams.length];
   try { await openCamera(next.deviceId); localStorage.setItem("gesture.cam", next.label); }
