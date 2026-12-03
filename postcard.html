@@ -295,7 +295,7 @@ function frontFooter(ctx, ps, card, safe) {
 
 // The card back is drawn by card.js, the same code the web page uses.
 async function drawPoseBack(snaps, card, extra) {
-  const { drawCardBack } = await import("./card.js?v=1796324603");
+  const { drawCardBack } = await import("./card.js?v=1796328462");
   return drawCardBack(snaps, { W, H, safe: px(SAFE), paper: PAPER, place: PLACE, rule: RULE, tag: `No. ${serial(card)}   ${dateOf(card)}`, local: LOCAL, extra });
 }
 
@@ -303,10 +303,11 @@ async function drawPoseBack(snaps, card, extra) {
 // whole inside the safe area, or with ?bleed=1 it fills the card and the edge trims it.
 // The back shows every pose with the work it matched (drawPoseBack). A card made from one
 // pose and the fixed recipe has no snapshots, so its back is a plain list of credits.
-async function collageCard(card) {
+// With collect the two sides are handed back and not put on the page, so several cards can share one sheet.
+async function collageCard(card, collect = false) {
   let img = null;
   if (card.collage.hosted) {                             // no server. Draw the same collage again here
-    const { renderCollage } = await import("./collage.js?v=1796324603");
+    const { renderCollage } = await import("./collage.js?v=1796328462");
     const out = await renderCollage(card.collage.snaps, { ...card.collage.hosted, print: true });
     if (out) { img = out.canvas; card.collage.credits = out.credits; }
   } else img = await load(card.collage.url);
@@ -323,14 +324,16 @@ async function collageCard(card) {
   const w = iw * k, h = ih * k;
   ctx.drawImage(img, area.x + (area.w - w) / 2, area.y + (area.h - h) / 2, w, h);
   $("page").textContent = `@page { size: ${SHEET ? 2 * PW : PW}in ${SHEET ? 2 * PH : PH}in; margin: 0; }`;
-  if (SHEET) mountSheet(c, false); else mount(c, true);
+  if (!collect) { if (SHEET) mountSheet(c, false); else mount(c, true); }
   let back = null;
   if (side === "back") {
     const snaps = card.collage.snaps, matched = new Set((snaps || []).filter(sn => sn.work).map(sn => sn.work.id));
     const extra = card.collage.credits.filter(w => !matched.has(w.id)).map(w => `${stop(w.artist)} ${stop(clip(w.title, 60) + (w.date ? ", " + w.date : ""))}`).join(" ");
     back = snaps && snaps.length ? await drawPoseBack(snaps, card, extra ? "Behind them. " + extra : "") : drawBack(ps, card);
+    if (collect) return { c, back: back.c };
     if (SHEET) mountSheet(back.c, true); else mount(back.c, true); $("saveBack").hidden = false;
   }
+  if (collect) return { c, back: null };
   $("bar").hidden = false;
   $("print").onclick = () => print();
   $("saveFront").onclick = () => save(c, `postcard-${serial(card)}-front.png`);
@@ -401,6 +404,20 @@ function mount(c, guide, into = $("sheet")) {
 // One letter sheet of four perforated cards, two across and two down. On the back the
 // columns swap, so each back lands behind its own front when the sheet is turned over
 // like the page of a book (duplex set to flip on the short edge for a landscape card).
+// Four different cards on one sheet. list holds up to four canvases, one for each place.
+function mountMany(list, isBack) {
+  const page = Object.assign(document.createElement("section"), { className: "page" });
+  page.style.width = 2 * PW + "in"; page.style.height = 2 * PH + "in";
+  for (let k = 0; k < 4; k++) {
+    const col = k % 2, row = k >> 1, x = (isBack ? 1 - col : col) * PW, y = row * PH;      // the back is mirrored left to right so each back lands behind its own front
+    let cell;
+    if (list[k]) cell = mount(list[k], true, page);
+    else { cell = Object.assign(document.createElement("div"), { className: "side" }); cell.style.width = PW + "in"; cell.style.height = PH + "in"; page.append(cell); }
+    cell.style.left = x + "in"; cell.style.top = y + "in";
+    cell.append(Object.assign(document.createElement("div"), { className: "perf" }));
+  }
+  $("sheet").append(page);
+}
 function mountSheet(c, isBack) {
   const page = Object.assign(document.createElement("section"), { className: "page" });
   page.style.width = 2 * PW + "in"; page.style.height = 2 * PH + "in";
@@ -426,8 +443,20 @@ if ("BroadcastChannel" in window) new BroadcastChannel("gesture").onmessage = e 
 
 async function main() {
   let card = null;
-  if (Q.has("demo")) card = await demoCard();
-  else { try { card = JSON.parse(localStorage.getItem("gesture.card")); } catch {} }
+  const fromFile = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
+  if (Q.get("cards")) {                                  // a test sheet. Up to four saved encounters, one in each place
+    const sides = [];
+    for (const u of Q.get("cards").split(",").slice(0, 4)) { const cd = await fromFile(u); sides.push(cd && cd.collage ? await collageCard(cd, true) : null); }
+    $("page").textContent = `@page { size: ${SHEET ? 2 * PW : PW}in ${SHEET ? 2 * PH : PH}in; margin: 0; }`;
+    if (SHEET) { mountMany(sides.map(s => s && s.c), false); mountMany(sides.map(s => s && s.back), true); }
+    else for (const s of sides) if (s) { mount(s.c, true); if (s.back) mount(s.back, true); }
+    $("bar").hidden = false; $("print").onclick = () => print();
+    document.title = "ready";
+    return;
+  }
+  if (Q.get("card")) card = await fromFile(Q.get("card"));      // one saved encounter, to print it again
+  else if (Q.has("demo")) card = await demoCard();
+  else { try { card = JSON.parse(localStorage.getItem("gesture.card")); } catch {} }      // the last encounter on this browser
   if (card && card.collage) return collageCard(card);
   if (!card || !card.rows || !card.rows.length) {
     $("sheet").innerHTML = `<p id="empty">No encounter saved yet. Press C in the app after two people have met, or open postcard.html?demo=1 for a sample.</p>`;

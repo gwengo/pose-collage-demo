@@ -511,7 +511,7 @@ const SUITS = {
   together: [["side_by_side", "touching"], ["holding", "crowd"]], reaching: [["reaching", "facing"], ["touching", "holding"]],
   wave: [["reaching", "facing"], ["apart"]], apart: [["apart", "facing"], ["side_by_side"]], alone: [["alone"], ["apart"]],
 };
-const MEANING = +(Q.get("meaning") ?? 0.08);                                    // ?meaning=0 turns it off
+const MEANING = +(Q.get("meaning") ?? 0);                                       // off. Works are matched by pose alone. ?meaning=0.08 tries it
 const meaning = people => {
   if (!state.claude || !MEANING) return () => 0;
   const suits = SUITS[classifyGesture(people)], names = state.claude.connections, ix = state.index;
@@ -558,7 +558,7 @@ const SNAPS = +Q.get("snaps") || PIECE.SNAPS, EVERY = Q.has("every") ? +Q.get("e
 // A few titles are kept off a souvenir. ?pd=1 matches only works old enough to be cut up (data/pd.json).
 // Without it the whole collection is matched and every matched work is cut. ?cut=pd matches everything but cuts only the public domain works.
 const SCREEN = /\b(defective|crippled?|insane|idiots?|lynch\w*|slaves?|corpses?|execution|hanged|morgue|wounded|dead|death)\b/i;
-const pdOnly = () => state.collage.on && state.pd && Q.has("pd");
+const pdOnly = () => state.collage.on && state.pd && Q.get("pd") !== "0";      // a collage is torn only from public domain works. ?pd=0 lifts that
 function collagePose(people) {
   // what the visitors see is a mirror, so the collage is built from the mirrored pose
   const W = opt.sim ? SIM_W : sourceSize()[0];
@@ -569,7 +569,7 @@ function collagePose(people) {
 const inBrowser = () => HOSTED || state.collage.layout === "torn";
 async function askCollage(snaps, full = false) {
   if (inBrowser()) {
-    const { renderCollage } = await import("./collage.js?v=1796324603");
+    const { renderCollage } = await import("./collage.js?v=1796328462");
     const C = state.collage, rules = { layout: C.layout, ground: C.ground, cutall: Q.get("cut") !== "pd", local: opt.local };
     const out = await renderCollage(snaps, { ...rules, pd: state.pd });
     if (!out) throw new Error("none of the artwork loaded");

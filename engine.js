@@ -25,9 +25,10 @@ import { SNAPS, EVERY } from "./piece.js";
 
 export async function loadCollection(base = "data/") {
   const get = (name, as = "json") => fetch(base + name).then(r => r.ok ? r[as]() : null).catch(() => null);
-  const [doc, shapeDoc, shapeBytes, claude] = await Promise.all([get("index.json"), get("shapes.json"), get("shapes.bin", "arrayBuffer"), get("claude.json")]);
+  const [doc, shapeDoc, shapeBytes, claude, pd] = await Promise.all([get("index.json"), get("shapes.json"), get("shapes.bin", "arrayBuffer"), get("claude.json"), get("pd.json")]);
   if (!doc) throw new Error("the collection index did not load");
-  return { index: buildIndex(doc, shapeDoc, shapeBytes && new Uint8Array(shapeBytes)), claude: claude && claude.works ? claude : null };
+  // pd is the works that are in the public domain by a careful rule (made by 1930, every maker dead by 1955). See build/public_domain.py
+  return { index: buildIndex(doc, shapeDoc, shapeBytes && new Uint8Array(shapeBytes)), claude: claude && claude.works ? claude : null, pd: pd && pd.flat ? new Set(pd.flat) : null };
 }
 
 // Titles kept out of a souvenir before Claude had read the collection. Claude's own flag does most of this now.
@@ -104,11 +105,13 @@ function simPose(tSec) {
 }
 
 export class Engine {
-  // video is the page's <video>. solo puts a mirror twin beside one person. only "shape" matches
-  // works with no people in them, "pose" only works with bodies. local reads artwork from cache/img.
-  // sim runs two stand in people and no camera. meaning is how much Claude's reading counts.
-  constructor({ video, collection, solo = false, only = null, local = false, sim = false, meaning = 0.08, model = "auto", backend = null, on = {} }) {
-    Object.assign(this, { video, index: collection.index, claude: collection.claude, solo, only, local, sim, meaningWeight: meaning, model, backend, on });
+  // video is the page's <video>. solo puts a mirror twin beside one person. only "pose" matches works
+  // with bodies in them (people), "shape" works with none (abstract), and null both. publicDomain keeps
+  // to works in the public domain, since the works are torn and reprinted. local reads artwork from
+  // cache/img. sim runs two stand in people and no camera. Works are matched by pose alone. meaning
+  // above 0 would also lean toward works Claude read as the same kind of connection, and is off.
+  constructor({ video, collection, solo = false, only = null, publicDomain = true, local = false, sim = false, meaning = 0, model = "auto", backend = null, on = {} }) {
+    Object.assign(this, { video, index: collection.index, claude: collection.claude, pd: publicDomain ? collection.pd : null, solo, only, local, sim, meaningWeight: meaning, model, backend, on });
     this.cams = []; this.camId = null; this.mirrored = false;
     this.latest = null; this.lastVideoTime = -1; this.running = false;
     this.smooth = []; this.merge = null; this.hits = []; this.lastSeen = 0; this.lastMatch = 0;
@@ -161,7 +164,7 @@ export class Engine {
     requestAnimationFrame(t => this.tick(t));
   }
   stop() {
-    this.running = false;
+    this.running = false; this.detector = null;
     const v = this.video;
     if (v && v.srcObject) { v.srcObject.getTracks().forEach(t => t.stop()); v.srcObject = null; }
   }
@@ -226,7 +229,14 @@ export class Engine {
       return d + (t === undefined ? 0 : 0.06 * Math.exp(-(now - t) / 20000)) + (ts === undefined ? 0 : 0.1 * Math.exp(-(now - ts) / 30000));
     };
   }
-  keep(w) { const s = this.said(w.id); return !SCREEN.test(w.title) && !(s && s[3] > 0); }
+  // Which works may come up at all. Not the ones Claude called unfit, only public domain when asked,
+  // and for the abstract pool nothing Claude saw a person in (the pose model misses drawn figures).
+  keep(w) {
+    const s = this.said(w.id);
+    if (SCREEN.test(w.title) || (s && s[3] > 0)) return false;
+    if (this.pd && !this.pd.has(w.id)) return false;
+    return !(this.only === "shape" && s && s[2] > 0);
+  }
   show(hit, now) {
     const L = this.lit;
     L.cur = hit; L.since = now; L.cand = null;

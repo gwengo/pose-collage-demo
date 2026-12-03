@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How it works, Pose Modern</title>
+<link rel="icon" href="data:,">
+<!--
+  The documentation. Everything about the piece on one page, for a visitor, for someone
+  setting it up, and for someone reading the code. Plain HTML with no script, so it reads
+  anywhere and prints. The numbers in it come from the data files (data/index.json,
+  data/shapes.json, data/pd.json, data/claude.json). If those are rebuilt, update the numbers here.
+-->
+<style>
+:root { --paper: #f4f2ee; --ink: #111; --soft: #5a564f; --line: #d8d4cc; --cobalt: #244ec4; --yellow: #ffd400; --pink: #ff5fa2;
+  --sans: "Helvetica Neue", Helvetica, Arial, sans-serif; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --serif: Didot, "Bodoni 72", "Bodoni MT", "Playfair Display", Georgia, "Times New Roman", serif; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: var(--ink); text-underline-offset: 3px; } a:hover { color: var(--cobalt); }
+:focus-visible { outline: 3px solid var(--cobalt); outline-offset: 3px; }
+.skip { position: absolute; left: -999px; } .skip:focus { left: 12px; top: 12px; background: var(--yellow); padding: .5em .8em; z-index: 9; }
+.mono { font: 13px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--soft); }
+/* the bar at the top stays put and carries the page's own contents, so nothing is more than one press away */
+header { position: sticky; top: 0; z-index: 5; background: var(--paper); display: flex; align-items: center; gap: 1.2em 2em; flex-wrap: wrap; padding: 14px 28px 12px; }
+header::after { content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 10px; pointer-events: none;
+  background: linear-gradient(135deg, var(--ink) 50%, transparent 50%) 0 0 / 14px 10px, linear-gradient(225deg, var(--ink) 50%, transparent 50%) 0 0 / 14px 10px; }
+.mark { font-size: 21px; text-decoration: none; } .pose { font-family: var(--serif); font-style: italic; color: var(--cobalt); letter-spacing: -.03em; } .modern { font-weight: 800; text-transform: uppercase; letter-spacing: -.05em; }
+#toc { display: flex; gap: .3em; flex: 1; flex-wrap: wrap; } #toc a { font-size: 15px; text-decoration: none; padding: .35em .7em; border: 1.5px solid transparent; }
+#toc a:hover { border-color: var(--ink); color: var(--ink); } #toc a[aria-current] { background: var(--ink); color: #fff; }
+.pages { display: flex; gap: 1.3em; font-weight: 600; } .pages a[aria-current] { text-decoration-thickness: 3px; text-decoration-color: var(--yellow); }
+main { max-width: 1080px; margin: 0 auto; padding: 0 28px 96px; }
+section { padding: 72px 0 0; }
+.hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: 48px; align-items: end; padding-top: 64px; }
+h1 { font-size: clamp(48px, 8vw, 104px); line-height: .88; letter-spacing: -.04em; margin: 0 0 .3em; }
+h1 .pose { display: block; font-weight: 400; font-size: 1.05em; }
+h1 .modern { background: linear-gradient(transparent 76%, var(--yellow) 76%, var(--yellow) 96%, transparent 96%); }
+.lede { font-size: 22px; line-height: 1.35; letter-spacing: -.01em; margin: 0 0 1.2em; }
+.go { display: inline-block; font-weight: 600; text-decoration: none; background: var(--yellow); border: 2px solid var(--ink); padding: .7em 1.1em; box-shadow: 4px 4px 0 var(--ink); transition: transform .08s, box-shadow .08s; }
+.go:hover { background: var(--pink); color: var(--ink); transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+.facts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.facts li { background: #fff; border: 2px solid var(--ink); padding: .8em .9em; box-shadow: 4px 4px 0 var(--ink); }
+.facts li:nth-child(2) { box-shadow: 4px 4px 0 var(--pink); } .facts li:nth-child(3) { box-shadow: 4px 4px 0 var(--yellow); } .facts li:nth-child(4) { box-shadow: 4px 4px 0 var(--cobalt); }
+.facts b { display: block; font-size: 34px; letter-spacing: -.03em; line-height: 1; margin-bottom: .2em; font-variant-numeric: tabular-nums; } .facts span { font-size: 14.5px; line-height: 1.3; display: block; color: var(--soft); }
+h2 { font-size: clamp(30px, 4vw, 44px); letter-spacing: -.03em; line-height: 1.02; margin: 0 0 .5em; }
+h2 .n { display: inline-block; font: 13px var(--mono); color: #fff; background: var(--ink); padding: .35em .6em; margin-right: .7em; vertical-align: middle; transform: rotate(-2.5deg); letter-spacing: .05em; }
+section:nth-of-type(even) h2 .n { background: var(--cobalt); transform: rotate(1.5deg); }
+.intro { font-size: 20px; line-height: 1.4; max-width: 34em; margin: 0 0 1.2em; }
+h3 { font-size: 18px; margin: 1.5em 0 .3em; }
+p { margin: 0 0 1em; } ul, ol { margin: 0 0 1em; padding-left: 1.2em; } li { margin-bottom: .35em; }
+.rules { list-style: none; padding: 0; margin: 0 0 1.2em; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.rules li { border: 2px solid var(--ink); background: #fff; padding: 1.1em 1.2em 1.3em; font-size: 24px; line-height: 1.2; letter-spacing: -.015em; margin: 0; box-shadow: 6px 6px 0 var(--yellow); }
+.rules li + li { box-shadow: 6px 6px 0 var(--cobalt); } .rules .mono { display: block; margin-bottom: .9em; }
+blockquote { margin: 1.4em 0 .6em; padding: 0 0 0 1em; border-left: 6px solid var(--yellow); font: italic 26px/1.2 var(--serif); max-width: 22em; }
+blockquote footer { font: 14px var(--sans); font-style: normal; color: var(--soft); margin-top: .5em; }
+.flow { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin: 0 0 1.4em; padding: 0; list-style: none; counter-reset: s; }
+.flow li { counter-increment: s; border: 2px solid var(--ink); background: #fff; padding: .7em .7em .9em; font-size: 14.5px; line-height: 1.32; margin: 0; }
+.flow b { display: block; font-size: 17px; margin-bottom: .25em; } .flow li::before { content: counter(s, decimal-leading-zero); font: 12px var(--mono); color: var(--cobalt); display: block; margin-bottom: .4em; }
+/* the detail. Each topic is one line until it is opened */
+.more { border-top: 2px solid var(--ink); margin-top: 1.2em; }
+details { border-bottom: 2px dotted var(--ink); }
+summary { cursor: pointer; list-style: none; display: grid; grid-template-columns: 15em 1fr auto; gap: 1em; align-items: baseline; padding: .85em 0; }
+summary::-webkit-details-marker { display: none; }
+summary b { font-size: 19px; letter-spacing: -.01em; } summary span { color: var(--soft); font-size: 15.5px; }
+summary::after { content: "+"; font: 600 22px var(--mono); width: 1.3em; height: 1.3em; display: grid; place-items: center; border: 2px solid var(--ink); background: #fff; }
+details[open] > summary::after { content: "\2212"; background: var(--yellow); }
+summary:hover b { text-decoration: underline; text-decoration-thickness: 3px; text-decoration-color: var(--yellow); }
+.body { padding: .2em 0 1.4em 16em; max-width: 60em; } .body > :last-child { margin-bottom: 0; }
+table { border-collapse: collapse; width: 100%; margin: .4em 0 1.2em; font-size: 15.5px; }
+th, td { text-align: left; vertical-align: top; padding: .5em .8em .5em 0; border-bottom: 1px solid var(--line); }
+th { font: 13px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--soft); border-bottom: 2px solid var(--ink); }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+code { font: 14.5px var(--mono); background: #e9e6df; padding: .1em .35em; } pre { background: #e9e6df; padding: .8em 1em; overflow-x: auto; } pre code { padding: 0; background: none; }
+.tools { display: flex; gap: 1em; margin: 0 0 .2em; } .tools button { font: 600 14px var(--sans); background: none; border: 0; padding: .3em 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; color: var(--ink); }
+footer.end { border-top: 3px solid var(--ink); margin-top: 72px; padding-top: 1em; color: var(--soft); font-size: 15px; display: flex; justify-content: space-between; gap: 1em; flex-wrap: wrap; }
+@media (max-width: 900px) {
+  header { padding: 12px 16px 10px; } #toc { order: 3; flex-basis: 100%; overflow-x: auto; flex-wrap: nowrap; } #toc a { white-space: nowrap; }
+  main { padding: 0 16px 72px; } .hero { grid-template-columns: 1fr; gap: 28px; padding-top: 40px; } section { padding-top: 56px; }
+  .rules { grid-template-columns: 1fr; } .flow { grid-template-columns: repeat(2, 1fr); }
+  summary { grid-template-columns: 1fr auto; } summary span { grid-column: 1; grid-row: 2; } summary::after { grid-row: 1 / 3; } .body { padding-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .go { transition: none; } }
+@media print { header, .skip, .tools { display: none; } body { background: #fff; } section { padding-top: 28px; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header>
+  <a class="mark" href="./" aria-label="Pose Modern, make a card"><span class="pose">Pose</span> <span class="modern">Modern</span></a>
+  <nav id="toc" aria-label="On this page"><a href="#rules">The rules</a><a href="#how">How it works</a><a href="#visit">For visitors</a><a href="#under">Under the hood</a><a href="#setup">Set it up</a><a href="#thanks">Thanks</a></nav>
+  <nav class="pages" aria-label="Pages"><a href="./">Make a card</a><a href="about.html" aria-current="page">How it works</a></nav>
+</header>
+
+<main id="main">
+<div class="hero">
+  <div>
+    <h1><span class="pose">Pose</span> <span class="modern">Modern</span></h1>
+    <p class="lede">Two people connect in front of a camera for ten seconds. The way they stand finds works in MoMA's collection that stand the same way. Those works are torn like street posters into one collage they take home.</p>
+    <a class="go" href="./">Make a card</a>
+  </div>
+  <ul class="facts" aria-label="At a glance">
+    <li><b>10 s</b><span>is all it asks of two people</span></li>
+    <li><b>96,016</b><span>works scanned for bodies and shapes</span></li>
+    <li><b>38,834</b><span>works read by Claude, one line each</span></li>
+    <li><b>0</b><span>pictures of you kept or sent anywhere</span></li>
+  </ul>
+</div>
+
+<section id="rules">
+  <h2><span class="n">01</span>Two rules</h2>
+  <p class="intro">Each side of the piece has one rule. The people's poses choose the images. The machine turns the images into one kind of collage.</p>
+  <ol class="rules">
+  <li><span class="mono">For two people</span><span>Connect with the other person for ten seconds.</span></li>
+  <li><span class="mono">For the machine</span><span>For each pose, find the work in MoMA's collection that stands the same way. Tear them into one poster.</span></li>
+</ol>
+  <blockquote>"The idea becomes a machine that makes the art."<footer>Sol LeWitt, Paragraphs on Conceptual Art, Artforum, 1967</footer></blockquote>
+  <div class="more">
+  <details id="lewitt"><summary><b>Where the idea comes from</b><span>Sol LeWitt, and the torn posters of the 1950s</span></summary><div class="body">
+<p>The idea of a plain instruction carried out by someone else comes from Sol LeWitt, whose wall drawings are sentences that other people draw.</p><p>The torn poster is décollage. In the 1950s Raymond Hains, Jacques Villeglé and Mimmo Rotella took layered street posters and tore through them, so that older sheets showed in the holes. Here the sheets are the works your poses matched.</p>
+</div></details>
+
+  <details id="what"><summary><b>Why it was made</b><span>The MoMA and Anthropic Creative Sprint, December 2026</span></summary><div class="body">
+<p>Pose Modern was made for the MoMA and Anthropic Creative Sprint in December 2026. The prompt was "Create Connections". The piece connects two people to each other, and both of them to a museum collection most people will never see all of, with their bodies as the search box.</p>
+<p>It runs in two places from the same code. On the web, in a browser, with nothing to install. And as an installation, with a camera, a laptop and a projector that throws the matched works on the wall, and a printer for the cards.</p>
+</div></details>
+
+  </div>
+</section>
+
+<section id="how">
+  <h2><span class="n">02</span>How it works</h2>
+  <p class="intro">Six steps, all of them on your own device.</p>
+  <ol class="flow">
+  <li><b>See</b>A pose model in the browser finds 17 points on each body, about ten times a second.</li>
+  <li><b>Pair</b>The two largest bodies are the visitors. How each stands, and how they stand to each other, becomes a list of numbers.</li>
+  <li><b>Match</b>That list is compared with the same list worked out ahead of time for every work.</li>
+  <li><b>Catch</b>Every two seconds the work on the wall is caught, and the wall moves on to a new one.</li>
+  <li><b>Tear</b>The five works are pasted over each other as whole sheets and torn open where you stood.</li>
+  <li><b>Card</b>The poster is the front. The back shows each pose beside its work.</li>
+</ol>
+  <div class="more">
+  <details id="matching"><summary><b>Matching and tearing, in detail</b><span>What is compared, and how a poster is torn</span></summary><div class="body">
+<h3>Matching is by pose alone</h3>
+<p>A work with two figures in it is compared on how each figure holds its arms and legs and on what is between them (how far apart, whether hands meet, whether one leans in). A work with no people is compared by silhouette. The outline the two of you make is laid over the outline of the object. Works shown a moment ago, and works already used in an earlier card that day, are pushed down so the wall keeps moving through the collection.</p>
+<h3>The tear</h3>
+<p>Each caught work is one sheet. The sheets are stacked in an order set by chance. Four tears are opened in every sheet but the bottom one, near where the two people stood, each longer one way than the other like a poster pulled off a wall. Tears in the upper sheets are larger, so every sheet shows. A torn sheet shows the white inside the paper along its edge. The whole thing sits on a canvas weave. The same works in the same order always give the same poster, which is how a shared link can rebuild it.</p>
+</div></details>
+
+  </div>
+</section>
+
+<section id="visit">
+  <h2><span class="n">03</span>For visitors</h2>
+  <p class="intro">Open the page, stand in front of the camera with someone, and keep the card. The rest is here if you want it.</p>
+  <div class="tools"><button type="button" data-open="visit">Open all</button><button type="button" data-shut="visit">Close all</button></div>
+  <div class="more">
+  <details id="use"><summary><b>Using it</b><span>Start, ten seconds, your card. Alone or without a camera too</span></summary><div class="body">
+<ol>
+  <li><strong>Start.</strong> Open the page, choose which works to draw on if you like, and press Start the camera. The browser asks to use the camera. The pose model takes a few seconds to warm up.</li>
+  <li><strong>Ten seconds.</strong> Stand so both of you are in the picture. When it sees two people it counts down from ten. Do anything together. Stand apart, reach, shake hands, hug, dance. The work your pose matches shows on the right, and every two seconds one is caught, five in all.</li>
+  <li><strong>Your card.</strong> The front is the poster. Point at any part and the rest fades, so you can see which work it is. Press it, or one of the numbered layers beside it, to read about that work and see the pose that matched it. Flip the card to see every pose beside its work.</li>
+  <li><strong>Keep it.</strong> Share a link that opens this exact card for anyone, save the picture, or print the postcard.</li>
+</ol>
+<h3>If there is only one of you</h3>
+<p>Tick "I am alone. Give me a mirror twin". Your reflection across the middle of the picture stands in for the second person. Walk toward the middle to meet it.</p>
+<h3>If you have no camera, or would rather not use one</h3>
+<p>Choose "No camera? Watch two stand ins do it". Two drawn figures go through the ten seconds and you get a card like anyone else.</p>
+<h3>Which works to draw on</h3>
+<p>People and abstract uses everything. People only keeps to works with bodies in them. Abstract only keeps to works with no people in them, where the match is between the shape you make together and the shape of an object or a mark.</p>
+</div></details>
+
+  <details id="card"><summary><b>The card and printing</b><span>What is on each side, and how to print on postcard stock</span></summary><div class="body">
+<p>The front is the poster with a stamp in the corner, the name of the piece, the card's number and the date. The back has a cell for each of the five poses. In each, the work whole, the two people drawn as wire figures in two colors taken from that work, the artist, title and date, Claude's line, and the credit. A sixth cell is left open.</p>
+<h3>Printing on postcard stock</h3>
+<ol>
+  <li>Press Print the postcard. A print page opens with the front and the back at real size.</li>
+  <li>For Avery 5689 or 3380 perforated postcards (four to a letter sheet, 5.5 by 4.25 inches) add <code>?sheet=1</code> to that page's address. It puts two copies on a sheet, one for each person.</li>
+  <li>Print at 100 percent with no scaling, two sided, flipping on the short edge. Or print the first page, turn the stack over side to side, and print the second.</li>
+</ol>
+<p>The printed poster carries a wider and lighter weave than the screen, because fine texture is lost in a printer's own dots. Other sizes are <code>?size=4x6</code> (the default), <code>selphy</code>, <code>5x7</code>, <code>qsl</code> and <code>a6</code>.</p>
+</div></details>
+
+  <details id="privacy"><summary><b>Privacy</b><span>Your picture never leaves your device</span></summary><div class="body">
+<ul>
+  <li>The camera picture is read on your own device to find how you stand. It is not recorded, stored or sent anywhere.</li>
+  <li>The only requests the page makes are for its own files and for artwork images from MoMA's image server.</li>
+  <li>Your last card is kept in your browser so the print page can open it. Nothing about it is kept anywhere else.</li>
+  <li>A shared link holds the five works and the five stick figure poses, written into the link itself. It holds no picture of you. Anyone with the link can see that card.</li>
+</ul>
+</div></details>
+
+  <details id="access"><summary><b>Accessibility</b><span>Keyboard, screen readers, no camera, less motion</span></summary><div class="body">
+<ul>
+  <li><strong>Keyboard.</strong> Everything can be reached with Tab. On the card, the arrow keys move between layers, Enter or Space reads about one, and Escape lets go.</li>
+  <li><strong>Screen readers.</strong> The start of the ten seconds, the finished poster and each flip of the card are announced. The poster is described by the works it is made of, and each layer has its own label.</li>
+  <li><strong>No camera needed.</strong> The stand in figures give the whole experience without one.</li>
+  <li><strong>One person.</strong> The mirror twin means nobody needs a partner to try it.</li>
+  <li><strong>Seeing.</strong> Reading text is black on a pale ground at 16 pixels or more. Nothing is told by color alone. Decoration is switched off for anyone whose device asks for more contrast.</li>
+  <li><strong>Motion.</strong> The flip and the fades stop for anyone whose device asks for less motion.</li>
+</ul>
+<p>Not yet checked with a real screen reader by a person who uses one every day. If something does not work for you, that is a fault in the piece.</p>
+</div></details>
+
+  </div>
+</section>
+
+<section id="under">
+  <h2><span class="n">04</span>Under the hood</h2>
+  <p class="intro">Which works can come up, what Claude was asked to do, and where the piece falls short.</p>
+  <div class="tools"><button type="button" data-open="under">Open all</button><button type="button" data-shut="under">Close all</button></div>
+  <div class="more">
+  <details id="works"><summary><b>The works</b><span>From 161,039 in the collection to about 3,800 that are torn</span></summary><div class="body">
+<table>
+  <tr><th>How many</th><th>What</th></tr>
+  <tr><td class="num">161,039</td><td>works in MoMA's open collection data</td></tr>
+  <tr><td class="num">96,016</td><td>of those have an image, and every one was scanned by the pose model</td></tr>
+  <tr><td class="num">24,573</td><td>have at least one body the model could find (10,076 have two or more)</td></tr>
+  <tr><td class="num">14,261</td><td>have no body but one or a few clean shapes on a plain ground, matched by silhouette</td></tr>
+  <tr><td class="num">38,834</td><td>can be matched in all, and Claude has read each of them</td></tr>
+  <tr><td class="num">about 3,800</td><td>of those are in the public domain and fit for a card. These are the ones that are torn</td></tr>
+</table>
+<h3>Public domain only</h3>
+<p>A work is torn and reprinted here, so only works in the public domain are used. The test is a careful one. The work was made by 1930 and every one of its makers had died by 1955. That leaves about 3,400 works with people in them and about 450 without. It is a screen written for this piece and not legal advice.</p>
+<p>It also shapes the look. Most of what passes is photography and printmaking from the 1860s to the 1920s, so the posters lean sepia, and the "abstract" pool is small because most abstraction is later than 1930.</p>
+<h3>Works left out</h3>
+<p>Works that would be wrong on a souvenir are never shown (see what Claude does, next). A short list of titles and works the makers removed by hand are left out as well.</p>
+</div></details>
+
+  <details id="claude"><summary><b>What Claude does</b><span>Reads every work once, up front. Does not choose the match</span></summary><div class="body">
+<p>Claude read every work the piece can match, all 38,834, once, before anyone stood in front of the camera. For each it wrote four things.</p>
+<ul>
+  <li><strong>A line.</strong> One plain sentence on what the bodies, or the shapes, are doing with each other. It is shown under the work on the wall, in the details of each layer and on the back of the card, in blue.</li>
+  <li><strong>A kind of connection.</strong> Alone, apart, side by side, facing, reaching, touching, holding, embracing, or a crowd.</li>
+  <li><strong>How many people.</strong> The pose model misses drawn and painted figures. Claude's count keeps those out of the abstract pool.</li>
+  <li><strong>Unfit or not.</strong> About one work in twenty was marked as wrong for a souvenir handed to two strangers. Real atrocity, war dead, explicit sex, slurs, obscene text. Those never come up.</li>
+</ul>
+<p>Claude does not choose which work matches a pose. That is done by the pose alone. An earlier version let Claude's reading lean the match toward works that meant the same thing as the gesture, and the makers turned it off to keep the rule simple.</p>
+<p>Because the reading is done ahead of time and shipped as a small file, the piece itself needs no server and no account. A phone or a laptop and ten seconds is the whole cost of taking part.</p>
+<p>The piece was also written with Claude Code, working alongside the two makers through the week of the sprint.</p>
+</div></details>
+
+  <details id="limits"><summary><b>Limits</b><span>What it gets wrong today</span></summary><div class="body">
+<ul>
+  <li>The pose model is trained on photographs. It finds people in photographs well and in drawings and paintings less well.</li>
+  <li>Two people in a tight hug can read as one body. The piece holds on to the pair as it last saw them.</li>
+  <li>Artwork images are 1,024 pixels on the long side, so a printed card is soft if you look closely.</li>
+  <li>The title is set in whatever high contrast serif the device has, so it looks a little different from one machine to the next.</li>
+  <li>It has been run in Chrome and Safari on a laptop. Phones are slower and less tested.</li>
+  <li>About one simulated encounter in thirty gives a pale poster, when nearly every matched work is a light drawing on white paper.</li>
+</ul>
+</div></details>
+
+  </div>
+</section>
+
+<section id="setup">
+  <h2><span class="n">05</span>Set it up</h2>
+  <p class="intro">For whoever is running the installation or reading the code.</p>
+  <div class="more">
+  <details id="install"><summary><b>Running the installation</b><span>A laptop, a camera, a projector and a printer</span></summary><div class="body">
+<p>The installation is the same page with two extra switches, run on the laptop that holds the image cache.</p>
+<pre><code>uv run gesture/collage/serve.py
+open http://127.0.0.1:8137/web.html?install=1&amp;local=1</code></pre>
+<ul>
+  <li><strong>Camera.</strong> Any webcam. A phone works as one (on a Mac, an iPhone shows up as a camera). Switch camera steps through them and the choice is remembered. <code>?cam=iphone</code> picks one by name.</li>
+  <li><strong>Projector.</strong> Press Open the projector view, drag that window to the projector and press F. It shows only art on black. The matched work, a line that grows over the ten seconds, then the poster. With nobody there it is black, so the projector throws no light.</li>
+  <li><strong>Cards.</strong> Every finished encounter is saved for the print page, which can sit open in a third window and loads each new card by itself.</li>
+  <li><strong>Between visitors.</strong> When both people walk away the page clears itself and waits for the next two.</li>
+</ul>
+<p>The three windows talk to each other inside one browser, so they must all be open in the same browser, and the main window has to stay visible.</p>
+</div></details>
+
+  <details id="code"><summary><b>The code</b><span>Which file does what, and the switches in the address</span></summary><div class="body">
+<p>Everything is plain JavaScript modules and static files. There is no build step for the page and no server behind the web version.</p>
+<table>
+  <tr><th>File</th><th>What is in it</th></tr>
+  <tr><td><code>piece.js</code></td><td>The title, the two rules and the timing. Change the wording here and it changes everywhere</td></tr>
+  <tr><td><code>engine.js</code></td><td>Camera, the two people, matching, and the ten second capture. No page around it. It tells the page what happened</td></tr>
+  <tr><td><code>matcher.js</code></td><td>How a pose and a work are compared, and the index of every work</td></tr>
+  <tr><td><code>detect.js</code></td><td>The pose model, YOLO11 pose run in the browser with ONNX Runtime Web</td></tr>
+  <tr><td><code>collage.js</code></td><td>The torn poster, drawn in the browser, and the map of which work shows where</td></tr>
+  <tr><td><code>card.js</code></td><td>The back of the card</td></tr>
+  <tr><td><code>web.html</code>, <code>web.js</code></td><td>This site's front page. Start, ten seconds, card. Also the installation with <code>?install=1</code></td></tr>
+  <tr><td><code>postcard.html</code></td><td>The print page</td></tr>
+  <tr><td><code>projector.html</code></td><td>The art only view for a projector</td></tr>
+  <tr><td><code>lab.html</code></td><td>The older control page with every switch and experiment</td></tr>
+  <tr><td><code>build/</code></td><td>The scripts that scanned the collection, built the index, worked out public domain, and had Claude read the works</td></tr>
+</table>
+<h3>Switches in the address</h3>
+<table>
+  <tr><th>Add</th><th>What it does</th></tr>
+  <tr><td><code>?sim=1</code></td><td>Two stand in people and no camera. With <code>&amp;auto=1</code> it starts by itself</td></tr>
+  <tr><td><code>?solo=1</code></td><td>One person and a mirror twin</td></tr>
+  <tr><td><code>?works=people</code> or <code>abstract</code></td><td>Start with that pool chosen</td></tr>
+  <tr><td><code>?look=plain</code></td><td>The page without its postmodern trim</td></tr>
+  <tr><td><code>?install=1</code></td><td>The installation. Drives the projector view and clears between visitors</td></tr>
+  <tr><td><code>?local=1</code></td><td>Read artwork from this machine's cache, so it does not depend on the network</td></tr>
+  <tr><td><code>?cam=word</code></td><td>Open the camera with that word in its name</td></tr>
+  <tr><td><code>?pd=0</code></td><td>Lift the public domain limit. For testing only</td></tr>
+</table>
+</div></details>
+
+  </div>
+</section>
+
+<section id="thanks">
+  <h2><span class="n">06</span>Sources and thanks</h2>
+  <ul>
+  <li>Works, images and collection data are from The Museum of Modern Art, New York. Each layer of a card links to its page on moma.org.</li>
+  <li>Made for the MoMA and Anthropic Creative Sprint, November 30 to December 4, 2026.</li>
+  <li>Sol LeWitt, Paragraphs on Conceptual Art, Artforum, 1967, for the idea of a rule that makes the work.</li>
+  <li>Raymond Hains, Jacques Villeglé and Mimmo Rotella, for décollage.</li>
+  <li>The pose model is YOLO11 pose by Ultralytics, run with ONNX Runtime Web.</li>
+  <li>Claude, by Anthropic, read the works and helped write the code.</li>
+</ul>
+</section>
+<footer class="end"><span>Pose Modern. Made by Pete Cybriwsky and Gwen Goins.</span><a href="./">Make a card</a></footer>
+</main>
+
+<script>
+// Small helps for getting around. A link to a closed topic opens it, the bar at the top shows
+// which part of the page is in view, and printing opens everything first.
+const openFor = () => { const el = location.hash && document.querySelector(location.hash); const d = el && el.closest("details"); if (d) { d.open = true; el.scrollIntoView(); } };
+addEventListener("hashchange", openFor); openFor();
+for (const b of document.querySelectorAll(".tools button")) b.addEventListener("click", () => {
+  const open = "open" in b.dataset; for (const d of document.querySelectorAll(`#${b.dataset.open || b.dataset.shut} details`)) d.open = open; });
+addEventListener("beforeprint", () => { for (const d of document.querySelectorAll("details")) d.open = true; });
+const links = [...document.querySelectorAll("#toc a")];
+if ("IntersectionObserver" in window) {
+  const seen = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) for (const a of links) { if (a.hash === "#" + e.target.id) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); } }, { rootMargin: "-30% 0px -60% 0px" });
+  for (const a of links) { const t = document.querySelector(a.hash); if (t) seen.observe(t); }
+}
+</script>
+</body>
+</html>

@@ -178,6 +178,18 @@ function grow(m, on) {
     o[i] = (t[i] === hit || (y > 0 && t[i - MW] === hit) || (y < MH - 1 && t[i + MW] === hit)) ? hit : 1 - hit;
   return o;
 }
+// How much there is to look at in a picture. Its darkness and how much its tones vary. blank is a pale, even sheet.
+function inkOf(cv) {
+  try {
+    const n = 32, s = makeCanvas(n, n), c = s.getContext("2d", { willReadFrequently: true });
+    c.drawImage(cv, 0, 0, n, n);
+    const p = c.getImageData(0, 0, n, n).data; let m = 0, v = 0;
+    const l = []; for (let i = 0; i < p.length; i += 4) { const y = (0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]) / 255; l.push(y); m += y; }
+    m /= l.length; for (const y of l) v += (y - m) ** 2;
+    const sd = Math.sqrt(v / l.length);
+    return { ink: (1 - m) + 2 * sd, blank: m > 0.8 && sd < 0.15 };
+  } catch { return { ink: 0.5, blank: false }; }
+}
 // Where the two people stand on the card, from the last pose, so the tears open on them.
 function centers(people) {
   const bodies = [];
@@ -210,6 +222,13 @@ function layTorn(ctx, ps, r, people) {
   const order = ps.map((_, i) => i);
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   const sheets = order.slice(0, 6).map(i => ps[i]), top = Math.max(1, sheets.length - 1);
+  // The top sheet is the frame round every tear, so it is most of what is seen. If chance put a
+  // nearly blank sheet there (a pale drawing on white paper) it changes places with the busiest one.
+  const inks = sheets.map(p => inkOf(p.whole)), last = sheets.length - 1;
+  if (inks[last].blank) {
+    const k = inks.reduce((a, v, i) => v.ink > inks[a].ink ? i : a, 0);
+    [sheets[k], sheets[last]] = [sheets[last], sheets[k]];
+  }
   const small = makeCanvas(MW, MH), sctx = small.getContext("2d");
   const owner = new Uint8Array(MW * MH);                 // which sheet shows at each place, counted from 0. The bottom sheet is everywhere to begin with
   sheets.forEach((p, d) => {
