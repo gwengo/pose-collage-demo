@@ -224,7 +224,7 @@ body.pomo #detail .how { font-family: var(--serif); font-style: italic; font-siz
     </fieldset>
     <label id="soloLabel"><input type="checkbox" id="solo"> I am alone. Give me a mirror twin</label>
   </details>
-  <p id="note">Your camera picture stays on this device. It is read here to find how you stand and it is not recorded or sent anywhere. The works come from the collection of The Museum of Modern Art, New York, and only works in the public domain are torn. <a href="about.html">How it works</a></p>
+  <p id="note">Your camera picture stays on this device. It is read here to find how you stand and it is not recorded or sent anywhere. The works come from the collection of The Museum of Modern Art, New York, and only works in the public domain are torn. <a href="about.html">How it works</a> <span id="ver"></span></p>
 </section>
 
 <section id="live" aria-label="In front of the camera">
@@ -261,6 +261,6 @@ body.pomo #detail .how { font-family: var(--serif); font-style: italic; font-siz
 </section>
 <p class="sr" id="sr" aria-live="polite"></p>
 
-<script type="module" src="web.js?v=1796328462"></script>
+<script>window.__v="1796331700";fetch("version.json?t="+Date.now()).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.__v&&!sessionStorage.getItem("v"+j.v)){sessionStorage.setItem("v"+j.v,1);var u=new URL(location.href);u.searchParams.set("v",j.v);location.replace(u)}}).catch(function(){})</script><script type="module" src="web.js?v=1796331700"></script>
 </body>
 </html>

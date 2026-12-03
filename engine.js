@@ -19,9 +19,9 @@
 //   done(snaps)            all of them. The page makes the collage
 //   left()                 after a finished encounter, everyone has walked away
 //   status(text)           trouble worth showing
-import { buildIndex, match, classifyGesture, bodyFrame, pairGeometry, mirrorPerson, KP_CONF } from "./matcher.js";
-import { createDetector } from "./detect.js";
-import { SNAPS, EVERY } from "./piece.js";
+import { buildIndex, match, classifyGesture, bodyFrame, pairGeometry, mirrorPerson, KP_CONF } from "./matcher.js?v=1796331700";
+import { createDetector } from "./detect.js?v=1796331700";
+import { SNAPS, EVERY } from "./piece.js?v=1796331700";
 
 export async function loadCollection(base = "data/") {
   const get = (name, as = "json") => fetch(base + name).then(r => r.ok ? r[as]() : null).catch(() => null);

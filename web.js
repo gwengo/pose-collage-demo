@@ -2,9 +2,9 @@
 // caught comes from engine.js, the poster from collage.js, the back of the card from
 // card.js and the wording from piece.js. With ?install=1 the same page runs the
 // installation and tells the projector view what to show.
-import { TITLE, RULE_PEOPLE, RULE_MACHINE, SNAPS, stampOf } from "./piece.js";
-import { Engine, loadCollection } from "./engine.js";
-import { drawCardBack, drawWire } from "./card.js";
+import { TITLE, RULE_PEOPLE, RULE_MACHINE, SNAPS, stampOf } from "./piece.js?v=1796331700";
+import { Engine, loadCollection } from "./engine.js?v=1796331700";
+import { drawCardBack, drawWire } from "./card.js?v=1796331700";
 
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
 const ON_THIS_MACHINE = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
@@ -127,7 +127,7 @@ async function makeCard(snaps) {
 // Draw a card and put it on the page. still() says whether it is still wanted once the poster has been made.
 async function showCard(snaps, serial, made, still = () => true, shared = false) {
   const rules = { layout: "torn", cutall: true, stamp: stampOf(serial, made), local: LOCAL };
-  const { renderCollage } = await import("./collage.js?v=1796328462");
+  const { renderCollage } = await import("./collage.js?v=1796331700");
   const out = await renderCollage(snaps, rules);
   if (!out) return false;
   if (!still()) return;                                     // they started over while it was being made
@@ -279,6 +279,8 @@ async function start() {
 $("startBtn").addEventListener("click", start);
 $("camBtn").addEventListener("click", () => engine.nextCamera().then(() => $("cam").classList.toggle("mirror", engine.mirrored)).catch(() => {}));
 $("demo").hidden = SIM;
+// which build of the site this is, so anyone testing can tell they are on the latest (set by build/make_site.sh)
+if (window.__v) $("ver").textContent = `Version of ${new Date(+window.__v * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}.`;
 // A shared card. The link carries the works and poses, and the poster is torn again here.
 const sharedText = (location.hash.match(/^#c=([\w-]+)/) || [])[1];
 if (sharedText) collection.then(async col => {

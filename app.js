@@ -25,9 +25,9 @@
 //   ?wp=3 ?wb=1                       matcher weights for between-people features and per-body pose
 import {
   buildIndex, match, classifyGesture, bodyFrame, pairGeometry, mirrorPerson, MP_TO_COCO, SKELETON, KP_CONF, TUNE,
-} from "./matcher.js";
-import { createDetector } from "./detect.js";
-import * as PIECE from "./piece.js";
+} from "./matcher.js?v=1796331700";
+import { createDetector } from "./detect.js?v=1796331700";
+import * as PIECE from "./piece.js?v=1796331700";
 
 const Q = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);
@@ -569,7 +569,7 @@ function collagePose(people) {
 const inBrowser = () => HOSTED || state.collage.layout === "torn";
 async function askCollage(snaps, full = false) {
   if (inBrowser()) {
-    const { renderCollage } = await import("./collage.js?v=1796328462");
+    const { renderCollage } = await import("./collage.js?v=1796331700");
     const C = state.collage, rules = { layout: C.layout, ground: C.ground, cutall: Q.get("cut") !== "pd", local: opt.local };
     const out = await renderCollage(snaps, { ...rules, pd: state.pd });
     if (!out) throw new Error("none of the artwork loaded");

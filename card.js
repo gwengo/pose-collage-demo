@@ -2,7 +2,7 @@
 // two people are drawn beside it as wire figures in two colors taken from the work, and
 // what Claude said the bodies are doing sits under the title. One design, drawn on a canvas,
 // for the print page (postcard.html) and for the web page (web.html) alike.
-import { RULE_PEOPLE, PLACE } from "./piece.js";
+import { RULE_PEOPLE, PLACE } from "./piece.js?v=1796331700";
 
 const FONT = `"Helvetica Neue", Helvetica, Arial, sans-serif`;
 const INK = "#111", SOFT = "#6f6b64";

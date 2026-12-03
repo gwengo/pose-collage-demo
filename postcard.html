@@ -76,7 +76,7 @@ body { margin: 0; background: #e9e6df; color: #111; font: 13px/1.45 "Helvetica N
 <div id="sheet"></div>
 <aside id="notes"></aside>
 <script type="module">
-import { RULE_PEOPLE as RULE } from "./piece.js";
+import { RULE_PEOPLE as RULE } from "./piece.js?v=1796331700";
 const Q = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -295,7 +295,7 @@ function frontFooter(ctx, ps, card, safe) {
 
 // The card back is drawn by card.js, the same code the web page uses.
 async function drawPoseBack(snaps, card, extra) {
-  const { drawCardBack } = await import("./card.js?v=1796328462");
+  const { drawCardBack } = await import("./card.js?v=1796331700");
   return drawCardBack(snaps, { W, H, safe: px(SAFE), paper: PAPER, place: PLACE, rule: RULE, tag: `No. ${serial(card)}   ${dateOf(card)}`, local: LOCAL, extra });
 }
 
@@ -307,7 +307,7 @@ async function drawPoseBack(snaps, card, extra) {
 async function collageCard(card, collect = false) {
   let img = null;
   if (card.collage.hosted) {                             // no server. Draw the same collage again here
-    const { renderCollage } = await import("./collage.js?v=1796328462");
+    const { renderCollage } = await import("./collage.js?v=1796331700");
     const out = await renderCollage(card.collage.snaps, { ...card.collage.hosted, print: true });
     if (out) { img = out.canvas; card.collage.credits = out.credits; }
   } else img = await load(card.collage.url);
