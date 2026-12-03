@@ -480,6 +480,7 @@ function resetCollage(hint = null) {
   collageEl.hidden = true; collageEl.classList.remove("has"); pickedEl.replaceChildren();
   pickedEl.hidden = !C.on;
   $("clear").hidden = !C.on; $("clear").disabled = true;
+  $("cardBtn").disabled = true;
 }
 // the button, and Space, Escape or R, wipe the encounter. If two people are still there a new one begins
 $("clear").addEventListener("click", e => { resetCollage(); e.currentTarget.blur(); });
@@ -526,7 +527,8 @@ function updateCollage(people, now) {
     if (state.collage.snaps !== snaps) return;
     collageEl.hidden = false; collageEl.classList.add("has");
     C.phase = "show"; C.payload = snaps; C.credits = got.credits; C.seen = performance.now();
-    C.hint = "Your connection. Press C for the postcard. Step away to clear.";
+    C.hint = "Your connection. Try the layout and background buttons, or make the postcard. Step away to clear.";
+    showRules();
   }).catch(e => resetCollage(`No collage. ${e.message || e}.${HOSTED ? "" : " Is collage/serve.py running?"}`));
 }
 // The two rules that can be swapped while a collage is up. The same ten works are laid out again.
@@ -537,6 +539,8 @@ function showRules() {
   $("rules").hidden = !C.on;
   $("layoutBtn").textContent = `Layout. ${LAYOUT_NAMES[C.layout] || C.layout}`;
   $("groundBtn").textContent = C.layout === "fill" ? "Background. none, the works cover it" : `Background. ${GROUND_NAMES[C.ground] || C.ground}`;
+  $("soloBtn").textContent = state.solo ? "Testing alone. On, your mirror twin is the second person" : "Testing alone. Off";
+  $("cardBtn").disabled = C.phase !== "show";
 }
 function cycleRule(key, names) {
   const C = state.collage, list = Object.keys(names);
@@ -550,6 +554,8 @@ function cycleRule(key, names) {
     return showCollage(got);
   }).catch(() => {});
 }
+$("soloBtn").addEventListener("click", e => { state.solo = !state.solo; state.merge = null; applyMode(); resetCollage(); showRules(); e.currentTarget.blur(); });
+$("cardBtn").addEventListener("click", e => { makeCard(); e.currentTarget.blur(); });
 $("layoutBtn").addEventListener("click", e => { cycleRule("layout", LAYOUT_NAMES); e.currentTarget.blur(); });
 $("groundBtn").addEventListener("click", e => { cycleRule("ground", GROUND_NAMES); e.currentTarget.blur(); });
 
@@ -681,7 +687,7 @@ function tick(now) {
     return;
   }
   $("hint").textContent = state.solo ? "Solo test. Your mirror twin is across the dashed line. Walk toward it."
-    : seen === 1 && !merged ? "One of you is here. Bring someone in."
+    : seen === 1 && !merged ? (state.collage.on ? "One of you is here. Bring someone in, or turn on Testing alone." : "One of you is here. Bring someone in.")
     : "How you meet picks the work.";
   if (state.collage.on && state.collage.hint) $("hint").textContent = state.collage.hint;
   if (now - state.lastMatch < 80 || !state.index) return;
@@ -714,7 +720,7 @@ addEventListener("keydown", e => {
   if (k === "l" && state.collage.on) cycleRule("layout", LAYOUT_NAMES);
   if (k === "k" && state.collage.on) cycleRule("ground", GROUND_NAMES);
   if (k === "r" || k === "escape" || k === " ") { if (state.collage.on) { e.preventDefault(); resetCollage(); } }
-  if (k === "s") { state.solo = !state.solo; state.merge = null; applyMode(); }
+  if (k === "s") { state.solo = !state.solo; state.merge = null; applyMode(); showRules(); }
   if (k === "o") { state.onViewOnly = !state.onViewOnly; state.lit.cur = null; applyMode(); }
 });
 
