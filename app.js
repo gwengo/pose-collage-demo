@@ -315,8 +315,10 @@ function simPerson(cx, ground, u, side, inU, inF, outU, outF) {
 // ---- per frame ----------------------------------------------------------------
 
 function smoothPeople(raw) {
-  const people = raw.map(p => ({ p, f: bodyFrame(p) })).filter(o => o.f)
-    .sort((a, b) => b.f.s - a.f.s).slice(0, 2).sort((a, b) => a.f.cx - b.f.cx).map(o => o.p);
+  // The two largest bodies are the visitors. Anyone much smaller than the largest is
+  // dropped, so a figure in artwork projected on the wall behind them is not taken for a person.
+  const seen = raw.map(p => ({ p, f: bodyFrame(p) })).filter(o => o.f).sort((a, b) => b.f.s - a.f.s);
+  const people = seen.filter(o => o.f.s >= 0.55 * seen[0].f.s).slice(0, 2).sort((a, b) => a.f.cx - b.f.cx).map(o => o.p);
   if (people.length !== state.smooth.length) { state.smooth = people.map(p => p.slice()); return state.smooth; }
   const A = 0.45;
   people.forEach((p, i) => {
