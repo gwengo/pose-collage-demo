@@ -27,6 +27,8 @@ html, body { height: 100%; margin: 0; background: var(--wall); color: var(--ink)
 #clear { font: inherit; font-size: 17px; padding: 14px 18px; border: 2px solid var(--ink); background: var(--ink); color: #fff; cursor: pointer; text-align: left; }
 #clear:hover, #clear:focus-visible { background: #fff; color: var(--ink); outline: none; }
 #clear:disabled { opacity: .3; cursor: default; background: var(--ink); color: #fff; }
+#camBtn { font: inherit; font-size: 13px; padding: 7px 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; text-align: left; }
+#camBtn:hover, #camBtn:focus-visible { border-color: var(--ink); outline: none; }
 #rules { display: flex; flex-direction: column; gap: 6px; }
 #rules button { font: inherit; font-size: 14px; padding: 9px 12px; border: 1px solid var(--ink); background: #fff; color: var(--ink); cursor: pointer; text-align: left; }
 #rules button:hover, #rules button:focus-visible { background: var(--ink); color: #fff; outline: none; }

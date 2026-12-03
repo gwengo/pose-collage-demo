@@ -12,6 +12,7 @@
 //   ?layout=spiral                    with collage, the rule for where pieces go. spiral (default), fill or diagonal. Key L or the button cycles it
 //   ?ground=martin                    with collage, what the pieces sit on. martin (default), plain, rothko, moon, or palette (the matched works pick the painting). Key K
 //   ?cut=pd                           with collage, match everything but cut only public domain works. The rest stay whole
+//   ?cam=iphone                       open the first camera with this word in its name (a phone used as a webcam)
 //   ?local=1                          load artwork images from cache/img (offline demo on the build machine)
 //   ?detector=yolo | mediapipe        pose model in the browser, default yolo
 //   ?model=s | n                      YOLO size, default is s on WebGPU and n without it (full | lite for mediapipe)
@@ -214,14 +215,41 @@ function useFile(url, name = url) {
   }
 }
 
+// Which camera. A browser's first choice is usually the laptop's own, so the button under
+// the picture steps through every camera the computer has. A phone used as a webcam is one
+// of them. ?cam=iphone opens the first camera with that word in its name, and the last
+// camera chosen with the button is remembered.
+let cams = [], camId = null;
+async function openCamera(deviceId) {
+  const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
+  const stream = await navigator.mediaDevices.getUserMedia({ video: deviceId ? { ...size, deviceId: { exact: deviceId } } : { ...size, facingMode: "user" }, audio: false });
+  if (video.srcObject) video.srcObject.getTracks().forEach(t => t.stop());
+  video.srcObject = stream; state.mirrored = true;
+  await video.play();
+  source = video;
+  const track = stream.getVideoTracks()[0];
+  camId = track.getSettings().deviceId || deviceId;
+  cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+  $("camBtn").hidden = cams.length < 2;
+  $("camBtn").textContent = `Camera. ${track.label || "unnamed"}`;
+  state.smooth = []; state.merge = null;
+}
+$("camBtn").addEventListener("click", async e => {
+  e.currentTarget.blur();
+  if (cams.length < 2) return;
+  const next = cams[(cams.findIndex(d => d.deviceId === camId) + 1) % cams.length];
+  try { await openCamera(next.deviceId); localStorage.setItem("gesture.cam", next.label); }
+  catch { setStatus(`Could not open ${next.label || "that camera"}.`); }
+});
+
 async function setupInput() {
   if (opt.sim) return;
   if (opt.src) return useFile(opt.src);
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: false });
-    video.srcObject = stream; state.mirrored = true;
-    await video.play();
-    source = video;
+    await openCamera(null);
+    const want = (Q.get("cam") || "").toLowerCase(), saved = localStorage.getItem("gesture.cam");
+    const pick = want ? cams.find(d => d.label.toLowerCase().includes(want)) : cams.find(d => d.label && d.label === saved);
+    if (pick && pick.deviceId !== camId) await openCamera(pick.deviceId).catch(() => {});
   } catch (e) {
     $("hint").textContent = "No camera. Drop a video or photo on this page, or add ?sim=1 to the address.";
   }
