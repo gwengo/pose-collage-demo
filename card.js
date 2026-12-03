@@ -2,7 +2,7 @@
 // two people are drawn beside it as wire figures in two colors taken from the work, and
 // what Claude said the bodies are doing sits under the title. One design, drawn on a canvas,
 // for the print page (postcard.html) and for the web page (web.html) alike.
-import { RULE_PEOPLE, PLACE } from "./piece.js?v=1796339953";
+import { RULE_PEOPLE, PLACE } from "./piece.js?v=1796341641";
 
 const FONT = `"Helvetica Neue", Helvetica, Arial, sans-serif`;
 const INK = "#111", SOFT = "#6f6b64";
@@ -122,7 +122,7 @@ export async function drawCardBack(snaps, { W, H, safe, paper = "#ffffff", place
   drawLines(ctx, left, x0, gy1 + 8 * u + fs, fs, flh, SOFT);
   ctx.font = mono(10 * u); ctx.fillStyle = SOFT; ctx.fillText(key, x1 - keyW, gy1 + 8 * u + fs);
 
-  // the cells. Five works and an open cell is the usual card. More works get more columns
+  // the cells. Six works, three over three, is the usual card. A card with five leaves the last cell open. More works get more columns
   const rows = snaps.filter(sn => sn.work), n = rows.length;
   const cols = n <= 6 ? 3 : n <= 8 ? 4 : 5, nr = Math.max(2, Math.ceil(n / cols));
   const cw = w / cols, ch = (gy1 - gy0) / nr, k = 3 / cols;          // k shrinks the type when there are more columns

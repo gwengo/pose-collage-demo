@@ -1,7 +1,7 @@
 // The engine. Everything between a camera and a finished encounter, with no page around it.
 //
 // It opens the camera, finds the two people, matches how they stand to works in the
-// collection, shows which work is up, and over ten seconds catches five of them. The web
+// collection, shows which work is up, and over ten seconds catches six of them. The web
 // page and the installation both run this, so the rule for what is matched and what is
 // caught lives here and nowhere else. The page listens.
 //
@@ -19,9 +19,9 @@
 //   done(snaps)            all of them. The page makes the collage
 //   left()                 after a finished encounter, everyone has walked away
 //   status(text)           trouble worth showing
-import { buildIndex, match, classifyGesture, bodyFrame, pairGeometry, mirrorPerson, KP_CONF } from "./matcher.js?v=1796339953";
-import { createDetector } from "./detect.js?v=1796339953";
-import { SNAPS, EVERY } from "./piece.js?v=1796339953";
+import { buildIndex, match, classifyGesture, bodyFrame, pairGeometry, mirrorPerson, KP_CONF } from "./matcher.js?v=1796341641";
+import { createDetector } from "./detect.js?v=1796341641";
+import { SNAPS, EVERY } from "./piece.js?v=1796341641";
 
 export async function loadCollection(base = "data/") {
   const get = (name, as = "json") => fetch(base + name).then(r => r.ok ? r[as]() : null).catch(() => null);

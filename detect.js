@@ -5,7 +5,7 @@
 //            Same model family as the offline index, good with several people.
 // mediapipe  MediaPipe Pose Landmarker. Lighter, but built for one prominent
 //            person and it often misses the second.
-import { MP_TO_COCO } from "./matcher.js?v=1796339953";
+import { MP_TO_COCO } from "./matcher.js?v=1796341641";
 
 const here = p => new URL(p, import.meta.url).href;
 const exists = url => fetch(url, { method: "HEAD" }).then(r => r.ok).catch(() => false);

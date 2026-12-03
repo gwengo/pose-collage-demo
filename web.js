@@ -2,9 +2,9 @@
 // caught comes from engine.js, the poster from collage.js, the back of the card from
 // card.js and the wording from piece.js. With ?install=1 the same page runs the
 // installation and tells the projector view what to show.
-import { TITLE, RULE_PEOPLE, RULE_MACHINE, SNAPS, stampOf } from "./piece.js?v=1796339953";
-import { Engine, loadCollection } from "./engine.js?v=1796339953";
-import { drawCardBack, drawWire } from "./card.js?v=1796339953";
+import { TITLE, RULE_PEOPLE, RULE_MACHINE, SNAPS, stampOf } from "./piece.js?v=1796341641";
+import { Engine, loadCollection } from "./engine.js?v=1796341641";
+import { drawCardBack, drawWire } from "./card.js?v=1796341641";
 
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
 const ON_THIS_MACHINE = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
@@ -97,7 +97,7 @@ function slots() {
 let card = null;                                            // { snaps, serial, made, canvas, regions, back, picked }
 const thumb = w => LOCAL ? `cache/img/${w.id}.jpg` : w.img;
 
-// A card as a short piece of text that fits in a link. The five works by number and the five
+// A card as a short piece of text that fits in a link. The six works by number and the six
 // poses as whole numbers. No picture of anyone. The same works and poses always tear into the
 // same poster, so whoever opens the link sees this exact card.
 const whole = snaps => snaps.map(sn => ({ ...sn, people: sn.people.map(f => f.map((v, i) => i % 3 === 2 ? Math.round(v * 100) / 100 : Math.round(v))) }));
@@ -127,7 +127,7 @@ async function makeCard(snaps) {
 // Draw a card and put it on the page. still() says whether it is still wanted once the poster has been made.
 async function showCard(snaps, serial, made, still = () => true, shared = false) {
   const rules = { layout: "torn", cutall: true, stamp: stampOf(serial, made), local: LOCAL };
-  const { renderCollage } = await import("./collage.js?v=1796339953");
+  const { renderCollage } = await import("./collage.js?v=1796341641");
   const out = await renderCollage(snaps, rules);
   if (!out) return false;
   if (!still()) return;                                     // they started over while it was being made

@@ -4,7 +4,7 @@
 export const TITLE = "Pose Modern";
 export const RULE_PEOPLE = "Connect with the other person for ten seconds.";
 export const RULE_MACHINE = "For each pose, find the work in MoMA's collection that stands the same way. Tear them into one poster.";
-export const SNAPS = 5, EVERY = 2000;                    // five snapshots, two seconds apart. Ten seconds, as the rule says
+export const SNAPS = 6, EVERY = 10000 / SNAPS;            // six snapshots spread over ten seconds, as the rule says. Six fills the back of the card, three over three
 export const PLACE = "The Museum of Modern Art, New York";
 // What is stamped on the front of a card. POSE MODERN 001  DEC 3 2026
 export const stampOf = (serial, made = Date.now()) =>
