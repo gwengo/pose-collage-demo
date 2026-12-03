@@ -29,9 +29,9 @@ html, body { height: 100%; margin: 0; background: var(--wall); color: var(--ink)
 #clear:disabled { opacity: .3; cursor: default; background: var(--ink); color: #fff; }
 #camBtn { font: inherit; font-size: 13px; padding: 7px 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; text-align: left; }
 #camBtn:hover, #camBtn:focus-visible { border-color: var(--ink); outline: none; }
-#rules { display: flex; flex-direction: column; gap: 6px; }
-#rules button { font: inherit; font-size: 14px; padding: 9px 12px; border: 1px solid var(--ink); background: #fff; color: var(--ink); cursor: pointer; text-align: left; }
-#rules button:hover, #rules button:focus-visible { background: var(--ink); color: #fff; outline: none; }
+#rules, #windows { display: flex; flex-direction: column; gap: 6px; }
+#rules button, #windows button { font: inherit; font-size: 14px; padding: 9px 12px; border: 1px solid var(--ink); background: #fff; color: var(--ink); cursor: pointer; text-align: left; }
+#rules button:hover, #rules button:focus-visible, #windows button:hover, #windows button:focus-visible { background: var(--ink); color: #fff; outline: none; }
 #rules button:disabled { opacity: .35; cursor: default; background: #fff; color: var(--ink); }
 #status { margin: 0; font-size: 12px; color: var(--soft); line-height: 1.4; }
 #keys { margin-top: auto; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--soft); }

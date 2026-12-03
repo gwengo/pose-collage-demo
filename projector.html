@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projector, Gesture</title>
+<link rel="icon" href="data:,">
+<!--
+  The projector view. It shows the art and nothing else, on black, so a projector throws
+  no light where there is no picture.
+
+  It has no camera of its own. The app (index.html) runs in another window of the same
+  browser, watches the people and tells this page what to show. Open the app first,
+  press "Open the projector view" there, drag this window to the projector and press F.
+
+  As people move, the work their pose matches fills the screen. While an encounter is
+  being recorded a thin line grows along the bottom. When it ends, the collage takes
+  over until they step away. With nobody there the screen is black.
+
+  The bodies in a work (or the object, for a work matched by its shape) are traced over
+  it in a white line, from the same outlines the collage is cut along (data/cuts).
+
+  The visitors' own stick figures are drawn on those bodies too, and follow them as they move.
+
+  Keys   F full screen    V whole work, cut part lit, or cut part alone    O the outlines
+         S the stick figures    I title and artist    B the progress line
+  ?view=spot or ?view=cut  start in that view     ?outline=0  never draw the outlines
+  ?pad=3   room left around the picture, as a percent of the shorter side
+  ?rule=1  show the rule in white when nobody is there
+-->
+<style>
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #fff;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+body.quiet { cursor: none; }
+#art img, #collage { position: fixed; inset: var(--pad); width: calc(100% - 2 * var(--pad)); height: calc(100% - 2 * var(--pad));
+  object-fit: contain; opacity: 0; transition: opacity .6s ease; }
+#art img.on, #collage.on { opacity: 1; }
+#over { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity .6s ease; }
+#over.on { opacity: 1; }
+body.spot:not(.plain) #art img.on { filter: brightness(.28); }
+body.cut:not(.plain) #art img.on { opacity: 0; }
+#idle { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center;
+  padding: 10vw; font-size: 4.4vw; line-height: 1.12; font-weight: 500; opacity: 0; transition: opacity .8s ease; }
+#idle.on { opacity: 1; }
+#bar { position: fixed; left: 0; bottom: 0; height: 6px; width: 0; background: #fff; }
+body.nobar #bar { display: none; }
+#cap { position: fixed; left: 2.2vw; right: 2.2vw; bottom: 2.4vh; font-size: 1.25vw; line-height: 1.3; opacity: 0; transition: opacity .4s; text-shadow: 0 0 6px #000; }
+body.cap #cap.on { opacity: .9; }
+#cap i { font-style: italic; }
+#help { position: fixed; left: 2.2vw; top: 2.4vh; font-size: 15px; line-height: 1.5; color: #9a968e; transition: opacity 1s; }
+body.quiet #help { opacity: 0; }
+</style>
+</head>
+<body>
+<div id="art"><img alt=""><img alt=""></div>
+<canvas id="over"></canvas>
+<img id="collage" alt="">
+<div id="idle"></div>
+<div id="cap"></div>
+<div id="bar"></div>
+<div id="help">Projector view. Waiting for the app in another window.<br>Press F for full screen. This note goes away.</div>
+<script>
+const Q = new URLSearchParams(location.search);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const RULE = "Connect with the other person for ten seconds.";
+const PAD = Q.has("pad") ? +Q.get("pad") || 0 : 3;
+document.documentElement.style.setProperty("--pad", `${PAD}vmin`);
+const imgs = [...document.querySelectorAll("#art img")], collage = $("collage");
+let active = 0, token = 0, blobUrl = null, heard = false;
+
+function idle(on) { $("idle").textContent = Q.get("rule") === "1" ? RULE : ""; $("idle").classList.toggle("on", on); }      // black unless asked for the rule
+function hideArt() { token++; shown = null; pose = null; imgs.forEach(i => i.classList.remove("on")); $("cap").classList.remove("on"); $("over").classList.remove("on"); }
+
+// What is drawn over the picture. The outline of the people in the work (or of the object),
+// and the visitors' own stick figures moved onto those bodies, following them as they move.
+// The view key also changes how much of the work is shown. All of it, all of it with the
+// cut part lit and the rest dimmed, or the cut part alone on black.
+const cuts = new Map(), VIEWS = ["whole", "spot", "cut"], BONES = [[5, 6], [5, 7], [7, 9], [6, 8], [8, 10], [5, 11], [6, 12], [11, 12], [11, 13], [13, 15], [12, 14], [14, 16]];
+const COLORS = ["#ffb000", "#ff4d6d"];
+let outlined = null, shown = null, pose = null, view = VIEWS.includes(Q.get("view")) ? Q.get("view") : "whole";
+function cutFor(id) {
+  const k = id % 256;
+  if (!cuts.has(k)) cuts.set(k, fetch(`data/cuts/${k}.json`).then(r => r.ok ? r.json() : {}).catch(() => ({})));
+  return cuts.get(k).then(s => s[id] || null);
+}
+function applyView() {
+  document.body.classList.remove(...VIEWS);
+  document.body.classList.add(view);
+  document.body.classList.toggle("plain", !outlined);            // a work with no outline is always shown whole
+}
+function drawOver() {
+  const cv = $("over"), dpr = devicePixelRatio || 1, W = innerWidth, H = innerHeight;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const g = cv.getContext("2d");
+  g.scale(dpr, dpr);
+  if (!shown) return;
+  const { iw, ih, im } = shown, pad = PAD * Math.min(W, H) / 100, bw = W - 2 * pad, bh = H - 2 * pad;
+  const k = Math.min(bw / iw, bh / ih), ox = pad + (bw - iw * k) / 2, oy = pad + (bh - ih * k) / 2;
+  const thick = Math.max(2, Math.min(W, H) / 300);
+  g.lineJoin = g.lineCap = "round";
+  if (outlined) {
+    const cut = outlined, sx = k * iw / cut.w, sy = k * ih / cut.h;
+    const path = () => {
+      g.beginPath();
+      for (const q of cut.p) { g.moveTo(ox + q[0] * sx, oy + q[1] * sy); for (let i = 2; i < q.length; i += 2) g.lineTo(ox + q[i] * sx, oy + q[i + 1] * sy); g.closePath(); }
+    };
+    if (view !== "whole") { g.save(); path(); g.clip(); g.drawImage(im, ox, oy, iw * k, ih * k); g.restore(); }      // the cut part, at full strength
+    if (!document.body.classList.contains("noline")) for (const [color, width] of [["rgba(0,0,0,.8)", thick * 2.4], ["#fff", thick]]) {
+      g.strokeStyle = color; g.lineWidth = width; path(); g.stroke();
+    }
+  }
+  if (pose && pose.id === shown.id && !document.body.classList.contains("nopose")) {
+    const sx = k * iw / pose.w, sy = k * ih / pose.h, seen = (f, i) => f[i * 3 + 2] >= 0.3;
+    const X = (f, i) => ox + f[i * 3] * sx, Y = (f, i) => oy + f[i * 3 + 1] * sy;
+    for (const [dark, width] of [[true, thick * 3.2], [false, thick * 1.5]]) pose.figs.forEach((f, n) => {
+      g.strokeStyle = g.fillStyle = dark ? "rgba(0,0,0,.75)" : COLORS[n % COLORS.length]; g.lineWidth = width;
+      for (const [a, b] of BONES) if (seen(f, a) && seen(f, b)) { g.beginPath(); g.moveTo(X(f, a), Y(f, a)); g.lineTo(X(f, b), Y(f, b)); g.stroke(); }
+      if (seen(f, 0) && seen(f, 5) && seen(f, 6)) {
+        const r = 0.42 * Math.hypot(X(f, 5) - X(f, 6), Y(f, 5) - Y(f, 6));
+        g.beginPath(); g.arc(X(f, 0), Y(f, 0), Math.max(r, thick * 2), 0, Math.PI * 2); g.stroke();
+      }
+      for (const i of [9, 10]) if (seen(f, i)) { g.beginPath(); g.arc(X(f, i), Y(f, i), width * 0.9, 0, Math.PI * 2); g.fill(); }
+    });
+  }
+}
+async function outline(id, im, t) {
+  $("over").classList.remove("on");
+  const cut = Q.get("outline") === "0" || id == null ? null : await cutFor(id);
+  if (t !== token) return;
+  shown = { id, im, iw: im.naturalWidth, ih: im.naturalHeight };
+  outlined = cut && cut.p && cut.p.length ? cut : null;
+  pose = pose && pose.id === id ? pose : null;
+  applyView(); drawOver();
+  $("over").classList.add("on");
+}
+addEventListener("resize", drawOver);
+function hideCollage() { collage.classList.remove("on"); }
+
+function showWork(m) {
+  const t = ++token, im = new Image();
+  im.onload = () => {
+    if (t !== token) return;                                  // a newer work came in while this one loaded
+    const next = imgs[1 - active], prev = imgs[active];
+    next.src = im.src; next.classList.add("on"); prev.classList.remove("on");
+    active = 1 - active;
+    hideCollage(); idle(false);
+    const w = m.work || {};
+    $("cap").innerHTML = `${esc(w.artist || "")}${w.artist ? ". " : ""}<i>${esc(w.title || "")}</i>${w.date ? ", " + esc(w.date) : ""}`;
+    $("cap").classList.add("on");
+    outline(w.id, im, t);
+  };
+  im.onerror = () => { if (m.fallback && im.src !== m.fallback) im.src = m.fallback; };
+  im.src = m.src;
+}
+function showCollage(m) {
+  const url = m.blob ? URL.createObjectURL(m.blob) : m.url;
+  const im = new Image();
+  im.onload = () => {
+    if (blobUrl) URL.revokeObjectURL(blobUrl);
+    blobUrl = m.blob ? url : null;
+    collage.src = url; collage.classList.add("on");
+    hideArt(); idle(false); $("bar").style.width = "0";
+  };
+  im.src = url;
+}
+
+const bus = "BroadcastChannel" in window ? new BroadcastChannel("gesture") : null;
+if (bus) {
+  bus.onmessage = e => {
+    const m = e.data || {};
+    if (!heard && m.type && m.type !== "hello") { heard = true; $("help").style.opacity = 0; }
+    if (m.type === "work") showWork(m);
+    else if (m.type === "collage") showCollage(m);
+    else if (m.type === "pose") { pose = m; if (shown && shown.id === m.id) drawOver(); }
+    else if (m.type === "progress") $("bar").style.width = `${Math.max(0, Math.min(1, m.f)) * 100}%`;
+    else if (m.type === "clear") { hideCollage(); $("bar").style.width = "0"; }
+    else if (m.type === "idle") { hideArt(); hideCollage(); $("bar").style.width = "0"; idle(true); }
+  };
+  bus.postMessage({ type: "hello" });                         // ask the app what is on the wall right now
+} else $("help").textContent = "This browser cannot link the two windows. Use Chrome.";
+idle(true);
+if (Q.get("pose") === "0") document.body.classList.add("nopose");
+applyView();
+
+addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  if (k === "f") { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
+  if (k === "i") document.body.classList.toggle("cap");
+  if (k === "o") { document.body.classList.toggle("noline"); drawOver(); }
+  if (k === "s") { document.body.classList.toggle("nopose"); drawOver(); }
+  if (k === "v") { view = VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]; applyView(); drawOver(); }
+  if (k === "b") document.body.classList.toggle("nobar");
+});
+// the pointer and the note fade once the mouse has been still for a moment
+let still = null;
+const wake = () => { document.body.classList.remove("quiet"); clearTimeout(still); still = setTimeout(() => document.body.classList.add("quiet"), 2500); };
+addEventListener("mousemove", wake); wake();
+</script>
+</body>
+</html>

@@ -434,8 +434,8 @@ async function drawPoseBack(snaps, card, extra) {
 async function collageCard(card) {
   let img = null;
   if (card.collage.hosted) {                             // no server. Draw the same collage again here
-    const { renderCollage } = await import("./collage.js");
-    const out = await renderCollage(card.collage.snaps, card.collage.hosted);
+    const { renderCollage } = await import("./collage.js?v=1796321206");
+    const out = await renderCollage(card.collage.snaps, { ...card.collage.hosted, print: true });
     if (out) { img = out.canvas; card.collage.credits = out.credits; }
   } else img = await load(card.collage.url);
   if (!img) { $("sheet").innerHTML = `<p id="empty">The collage did not load.${card.collage.hosted ? "" : " Is collage/serve.py running?"}</p>`; return; }
@@ -547,6 +547,10 @@ function save(c, name) {
   try { c.toBlob(b => { const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(b), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, "image/png"); }
   catch { $("msg").textContent = "Could not save. Open with ?local=1 so the artwork loads from this machine, or use Print."; }
 }
+
+// Left open beside the app, this page is the results page. When the app finishes a new
+// card it says so, and the page loads it.
+if ("BroadcastChannel" in window) new BroadcastChannel("gesture").onmessage = e => { if ((e.data || {}).type === "card") location.reload(); };
 
 async function main() {
   let card = null;

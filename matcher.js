@@ -368,14 +368,16 @@ function onto(people, sil, work, mirrored) {
 // Rank works for a query. people is one or two persons (Float32Array 51).
 // Tries the query and its mirror image and keeps the better one per entry.
 // opts.filter(work) can drop works, opts.penalty(workIndex) adds to the distance.
+// opts.only "shape" leaves out every work with a person in it, "pose" leaves out the rest.
 export function match(index, people, k = 8, opts = {}) {
   const two = people.length >= 2;
   const table = two ? index.pairs : index.singles;
   const q = two ? pairDescriptor(people[0], people[1]) : singleDescriptor(people[0]);
-  if (!q) return { hits: [], q };
-  const qm = two ? pairDescriptor(mirrorPerson(people[0]), mirrorPerson(people[1])) : singleDescriptor(mirrorPerson(people[0]));
+  const poses = opts.only !== "shape" && !!q, shapes = opts.only !== "pose";
+  if (!q && !shapes) return { hits: [], q };
+  const qm = !poses ? null : two ? pairDescriptor(mirrorPerson(people[0]), mirrorPerson(people[1])) : singleDescriptor(mirrorPerson(people[0]));
   const bestByWork = new Map();
-  for (let i = 0; i < table.n; i++) {
+  for (let i = 0; poses && i < table.n; i++) {
     const wi = table.work[i];
     if (opts.filter && !opts.filter(index.works[wi])) continue;
     const o = i * table.dim;
@@ -390,7 +392,7 @@ export function match(index, people, k = 8, opts = {}) {
     const prev = bestByWork.get(wi);
     if (!prev || best < prev.d) bestByWork.set(wi, { d: best, wi, entry: i, mirrored: dm < d });
   }
-  const S = index.shapes, sil = S && TUNE.shape ? silhouette(people) : null;
+  const S = index.shapes, sil = S && TUNE.shape && shapes ? silhouette(people) : null;
   if (sil) {
     const g = sil.g, gm = new Float32Array(SHAPE_D);
     for (let j = 0; j < SHAPE_S; j++) for (let i = 0; i < SHAPE_S; i++) gm[j * SHAPE_S + i] = g[j * SHAPE_S + SHAPE_S - 1 - i];

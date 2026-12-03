@@ -9,7 +9,7 @@
 // The same works in the same order with the same rules always give the same picture.
 
 export const W = 2400, H = 1600;
-export const LAYOUTS = ["spiral", "fill", "diagonal"];
+export const LAYOUTS = ["torn", "spiral", "fill", "diagonal"];
 const PHI = (1 + Math.sqrt(5)) / 2, SHARDS = 256;
 const COBALT = "rgb(36,78,196)";
 
@@ -139,6 +139,147 @@ function layDiagonal(ctx, ps, r) {
   });
 }
 
+// ---- torn posters ---------------------------------------------------------------
+// The matched works pasted one over the other as whole sheets, then torn. Each tear goes
+// through the top sheet and a smaller one near it goes deeper, so every work shows. A torn
+// sheet shows its white core along the tear. The same rule as lay_decollage in
+// collage/render.py. The masks are worked out at half size and drawn at full size.
+const MW = W / 2, MH = H / 2, CORE = [246, 244, 237];
+function normal(r) { return Math.sqrt(-2 * Math.log(1 - r() + 1e-12)) * Math.cos(2 * Math.PI * r()); }
+// Soft noise the size of the mask with a spread of 1. Each layer is a small grid of chance blown up, finer and fainter each time.
+function fbm(r, cells = [5, 11, 24, 60, 150], fall = 0.6) {
+  const out = new Float32Array(MW * MH);
+  cells.forEach((gw, k) => {
+    const gh = Math.max(2, Math.round(gw * H / W)), g = Float32Array.from({ length: gw * gh }, () => normal(r)), amp = fall ** k;
+    for (let y = 0; y < MH; y++) {
+      const fy = y / (MH - 1) * (gh - 1), y0 = Math.min(gh - 2, fy | 0), ty = fy - y0, sy = ty * ty * (3 - 2 * ty);
+      for (let x = 0; x < MW; x++) {
+        const fx = x / (MW - 1) * (gw - 1), x0 = Math.min(gw - 2, fx | 0), tx = fx - x0, sx = tx * tx * (3 - 2 * tx), i = y0 * gw + x0;
+        const a = g[i] + (g[i + 1] - g[i]) * sx, b = g[i + gw] + (g[i + gw + 1] - g[i + gw]) * sx;
+        out[y * MW + x] += amp * (a + (b - a) * sy);
+      }
+    }
+  });
+  let m = 0, v = 0;
+  for (let i = 0; i < out.length; i++) m += out[i];
+  m /= out.length;
+  for (let i = 0; i < out.length; i++) v += (out[i] - m) ** 2;
+  const sd = Math.sqrt(v / out.length) || 1;
+  for (let i = 0; i < out.length; i++) out[i] = (out[i] - m) / sd;
+  return out;
+}
+// Shrink or grow a one bit mask by one pixel all round. Twice each way takes away crumbs and pinholes.
+function grow(m, on) {
+  const t = new Uint8Array(m.length), o = new Uint8Array(m.length), hit = on ? 1 : 0;
+  for (let y = 0; y < MH; y++) for (let x = 0, i = y * MW; x < MW; x++, i++)
+    t[i] = (m[i] === hit || (x > 0 && m[i - 1] === hit) || (x < MW - 1 && m[i + 1] === hit)) ? hit : 1 - hit;
+  for (let y = 0; y < MH; y++) for (let x = 0, i = y * MW; x < MW; x++, i++)
+    o[i] = (t[i] === hit || (y > 0 && t[i - MW] === hit) || (y < MH - 1 && t[i + MW] === hit)) ? hit : 1 - hit;
+  return o;
+}
+// Where the two people stand on the card, from the last pose, so the tears open on them.
+function centers(people) {
+  const bodies = [];
+  for (const f of (people || []).slice(0, 2)) {
+    const P = i => [f[i * 3], f[i * 3 + 1]], ok = i => f[i * 3 + 2] >= 0.3;
+    if (!ok(5) || !ok(6)) continue;
+    const sw = Math.hypot(P(5)[0] - P(6)[0], P(5)[1] - P(6)[1]), neck = [(P(5)[0] + P(6)[0]) / 2, (P(5)[1] + P(6)[1]) / 2];
+    const hip = (h, s) => ok(h) ? P(h) : [neck[0] + (P(s)[0] - neck[0]) * 0.62, neck[1] + 1.3 * sw];
+    const pts = [P(5), P(6), hip(11, 5), hip(12, 6)];
+    const seen = [0, 7, 8, 9, 10, 13, 14, 15, 16].filter(ok).map(P).concat(pts);
+    bodies.push({ c: [pts.reduce((a, q) => a + q[0], 0) / 4, pts.reduce((a, q) => a + q[1], 0) / 4], seen });
+  }
+  if (!bodies.length) return [];
+  bodies.sort((a, b) => a.c[0] - b.c[0]);
+  const all = bodies.flatMap(b => b.seen), xs = all.map(q => q[0]), ys = all.map(q => q[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const k = Math.min(0.86 * H / Math.max(y1 - y0, 1), 0.8 * W / Math.max(x1 - x0, 1));
+  return bodies.map(b => [W / 2 + k * (b.c[0] - (x0 + x1) / 2), H * 0.57 + k * (b.c[1] - (y0 + y1) / 2)]);
+}
+function layTorn(ctx, ps, r, people) {
+  // four places on the thirds. The largest tear opens nearest the first person, the next nearest the second
+  let pts = [[1 / 3, 1 / 3], [2 / 3, 1 / 3], [1 / 3, 2 / 3], [2 / 3, 2 / 3]].map(q => [q[0] * W, q[1] * H]);
+  const first = [];
+  for (const c of centers(people)) {
+    const k = pts.reduce((a, q, i) => Math.hypot(q[0] - c[0], q[1] - c[1]) < Math.hypot(pts[a][0] - c[0], pts[a][1] - c[1]) ? i : a, 0);
+    first.push(pts[k]); pts = pts.filter((_, i) => i !== k);
+  }
+  pts = first.concat(pts);
+  const sizes = [460 * 2.56, 460 * 1.6, 460 * 1.6, 460 * 1.6];
+  const order = ps.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  const sheets = order.slice(0, 6).map(i => ps[i]), top = Math.max(1, sheets.length - 1);
+  const small = makeCanvas(MW, MH), sctx = small.getContext("2d");
+  sheets.forEach((p, d) => {
+    const sheet = makeCanvas(W, H), g = sheet.getContext("2d"), k = Math.max(W / p.whole.width, H / p.whole.height) * 1.001;
+    g.imageSmoothingQuality = "high";
+    g.drawImage(p.whole, (W - p.whole.width * k) / 2, (H - p.whole.height * k) / 2, p.whole.width * k, p.whole.height * k);
+    if (d) {
+      const rough = fbm(r);
+      let hole = new Uint8Array(MW * MH);
+      for (let t = 0; t < 4; t++) {
+        const rad = 0.62 * sizes[t] * (0.45 + 0.55 * d / top);
+        const cx = (pts[t][0] + between(r, -0.22, 0.22) * rad) / 2, cy = (pts[t][1] + between(r, -0.22, 0.22) * rad) / 2;
+        const a = 0.45 * normal(r) + (r() < 0.7 ? Math.PI / 2 : 0), ca = Math.cos(a), sa = Math.sin(a);     // mostly up and down, the way a poster is pulled
+        const long = rad * between(r, 1.25, 1.7) / 2, short = rad * between(r, 0.7, 0.9) / 2;
+        const reach = Math.ceil(long * 1.9), xa = Math.max(0, Math.floor(cx - reach)), xb = Math.min(MW, Math.ceil(cx + reach)), ya = Math.max(0, Math.floor(cy - reach)), yb = Math.min(MH, Math.ceil(cy + reach));
+        for (let y = ya; y < yb; y++) for (let x = xa, i = y * MW + xa; x < xb; x++, i++) {
+          const dx = x - cx, dy = y - cy, u = (dx * ca + dy * sa) / long, v = (dy * ca - dx * sa) / short;
+          if (Math.sqrt(u * u + v * v) + 0.2 * rough[i] < 1) hole[i] = 1;
+        }
+      }
+      for (const on of [false, false, true, true, true, true, false, false]) hole = grow(hole, on);      // open, then close
+      // how far each kept pixel is from the tear, two sweeps
+      const far = new Float32Array(MW * MH).fill(1e4);
+      for (let i = 0; i < far.length; i++) if (hole[i]) far[i] = 0;
+      for (let y = 0; y < MH; y++) for (let x = 0, i = y * MW; x < MW; x++, i++) {
+        if (x > 0 && far[i - 1] + 1 < far[i]) far[i] = far[i - 1] + 1;
+        if (y > 0) { if (far[i - MW] + 1 < far[i]) far[i] = far[i - MW] + 1; if (x > 0 && far[i - MW - 1] + 1.41 < far[i]) far[i] = far[i - MW - 1] + 1.41; if (x < MW - 1 && far[i - MW + 1] + 1.41 < far[i]) far[i] = far[i - MW + 1] + 1.41; }
+      }
+      for (let y = MH - 1; y >= 0; y--) for (let x = MW - 1, i = y * MW + x; x >= 0; x--, i--) {
+        if (x < MW - 1 && far[i + 1] + 1 < far[i]) far[i] = far[i + 1] + 1;
+        if (y < MH - 1) { if (far[i + MW] + 1 < far[i]) far[i] = far[i + MW] + 1; if (x < MW - 1 && far[i + MW + 1] + 1.41 < far[i]) far[i] = far[i + MW + 1] + 1.41; if (x > 0 && far[i + MW - 1] + 1.41 < far[i]) far[i] = far[i + MW - 1] + 1.41; }
+      }
+      // the white core. A thin band that comes and goes, and a wider lip on the side the paper was pulled toward
+      const thin = fbm(r, [30, 80, 200]), lip = fbm(r, [18, 50]);
+      const pull = between(r, 0, 2 * Math.PI), by = between(r, 12, 26) / 2, sx = Math.round(by * Math.cos(pull)), sy = Math.round(by * Math.sin(pull));
+      const im = sctx.createImageData(MW, MH), px = im.data, core = new Uint8Array(MW * MH);
+      for (let y = 0; y < MH; y++) for (let x = 0, i = y * MW; x < MW; x++, i++) {
+        if (hole[i]) continue;                                   // torn away, so what is underneath shows
+        const o = i * 4, xx = x - sx, yy = y - sy;
+        const pulled = xx >= 0 && xx < MW && yy >= 0 && yy < MH && hole[yy * MW + xx] && lip[i] > -0.3;
+        px[o] = CORE[0]; px[o + 1] = CORE[1]; px[o + 2] = CORE[2]; px[o + 3] = 255;
+        if (pulled || far[i] * 2 <= 1 + 8 * thin[i]) core[i] = 1;
+      }
+      // first cut the sheet to what is kept, then lay the white core over its torn edge
+      sctx.putImageData(im, 0, 0);
+      g.imageSmoothingEnabled = false;
+      g.globalCompositeOperation = "destination-in"; g.drawImage(small, 0, 0, W, H);
+      for (let i = 0; i < core.length; i++) if (!core[i]) px[i * 4 + 3] = 0;
+      sctx.putImageData(im, 0, 0);
+      g.globalCompositeOperation = "source-over"; g.drawImage(small, 0, 0, W, H);
+    }
+    ctx.drawImage(sheet, 0, 0);
+  });
+}
+// The surface the picture sits on. A plain weave, each cell one thread crossing over, some
+// threads fatter than others. It lightens as much as it darkens. The printed card gets wider
+// threads (pitch) at less strength (amount), since the fine screen weave is lost in a printer's dots.
+function weave(ctx, amount = 1, pitch = 10) {
+  let im;
+  try { im = ctx.getImageData(0, 0, W, H); } catch { return; }   // a picture that cannot be read stays smooth
+  const px = im.data, r = rng(7), wob = fbm(r, [8, 30, 90]), mottle = fbm(r, [4, 10, 24]);
+  const fat = Float32Array.from({ length: 1024 }, () => 1 + 0.35 * normal(r));
+  for (let y = 0; y < H; y++) for (let x = 0, o = y * W * 4; x < W; x++, o += 4) {
+    const h = (y >> 1) * MW + (x >> 1), gx = (x + 0.22 * pitch * wob[h]) / pitch + 8, gy = (y + 0.15 * pitch * wob[MW * MH - 1 - h]) / pitch + 8;
+    const ix = Math.floor(gx), iy = Math.floor(gy), over = ((ix + iy) & 1) === 0;
+    const t = 0.09 * (Math.sin(Math.PI * (over ? gy - iy : gx - ix)) - 0.64) * fat[(over ? iy : ix + 512) & 1023] + 0.022 * mottle[h];
+    const k = 1 + amount * t;
+    px[o] *= k; px[o + 1] *= k; px[o + 2] *= k;
+  }
+  ctx.putImageData(im, 0, 0);
+}
+
 // ---- what the pieces sit on ----------------------------------------------------
 function meanColor(cv) {
   try {
@@ -173,7 +314,7 @@ async function drawGround(ctx, kind, ps, r) {
   return { id: g.id, artist: g.artist, title: g.title, date: g.date, credit: g.credit };
 }
 
-export async function renderCollage(snaps, { layout = "spiral", ground = "martin", cutall = true, pd = null } = {}) {
+export async function renderCollage(snaps, { layout = "torn", ground = "martin", cutall = true, pd = null, print = false } = {}) {
   const works = [], seen = new Map();
   for (const sn of snaps) {
     const w = sn.work;
@@ -183,12 +324,16 @@ export async function renderCollage(snaps, { layout = "spiral", ground = "martin
   }
   if (!works.length) return null;
   const r = rng(hash(works.map(w => w.id).join(",") + `|${layout}|${ground}|${cutall}`));
-  const ps = (await Promise.all(works.map(w => pieceOf(w, cutall || (pd && pd.has(w.id)))))).filter(Boolean);
+  const torn = layout === "torn";                                // whole sheets, so nothing needs cutting out
+  const ps = (await Promise.all(works.map(w => pieceOf(w, !torn && (cutall || (pd && pd.has(w.id))))))).filter(Boolean);
   if (!ps.length) return null;
   const canvas = makeCanvas(W, H), ctx = canvas.getContext("2d");
   ctx.imageSmoothingQuality = "high";
   let under = null;
-  if (layout === "fill") layFill(ctx, ps, r);
+  if (torn) {
+    layTorn(ctx, ps, r, (snaps[snaps.length - 1] || {}).people);
+    weave(ctx, print ? 0.6 : 1, print ? 16 : 10);
+  } else if (layout === "fill") layFill(ctx, ps, r);
   else {
     under = await drawGround(ctx, ground, ps, r);
     (layout === "diagonal" ? layDiagonal : laySpiral)(ctx, ps, r);

@@ -9,7 +9,7 @@
 //   ?collage=1                        ten snapshots of two people, then one collage of what they matched (needs collage/serve.py)
 //   ?snaps=5&every=2                  how many snapshots and how far apart in seconds. The default is ten seconds in all
 //   ?pd=1                             with collage, match only public domain works, so every piece can be cut
-//   ?layout=spiral                    with collage, the rule for where pieces go. spiral (default), fill or diagonal. Key L or the button cycles it
+//   ?layout=spiral                    with collage, the rule for where pieces go. spiral (default), fill or diagonal. two_inks and two_figures follow the two people and not the works (needs collage/serve.py). Key L or the button cycles it
 //   ?ground=martin                    with collage, what the pieces sit on. martin (default), plain, rothko, moon, or palette (the matched works pick the painting). Key K
 //   ?cut=pd                           with collage, match everything but cut only public domain works. The rest stay whole
 //   ?cam=iphone                       open the first camera with this word in its name (a phone used as a webcam)
@@ -50,6 +50,8 @@ if (Q.has("shape")) { TUNE.shape = Q.get("shape") !== "0"; if (+Q.get("shape") >
 const state = {
   index: null, tags: null, byKind: {},
   onViewOnly: Q.has("onview"), solo: Q.has("solo"),
+  spent: new Map(),                                            // works that went into earlier collages in this sitting
+  only: Q.get("works") === "objects" ? "shape" : null,          // "shape" matches only works with no people in them
   smooth: [], merge: null, log: [], lastEncounter: [], lastRead: null, lastSeen: 0, lastCount: 0,
   gestureVotes: [], gesture: "alone",
   lit: { cur: null, since: 0, cand: null, candSince: 0 },
@@ -57,7 +59,7 @@ const state = {
   assoc: { kind: null, i: 0, since: 0, order: {} },
   lastMatch: 0, hits: [], fps: 0, mirrored: false,
   collage: { on: Q.has("collage") || (HOSTED && Q.get("collage") !== "0"), phase: "wait", snaps: [], ready: 0, next: 0, seen: 0, payload: null, hint: null, mode: Q.get("cmode") || "interweave",
-    layout: Q.get("layout") || "spiral", ground: Q.get("ground") || "martin" },
+    layout: Q.get("layout") || "torn", ground: Q.get("ground") || "martin" },
   pd: null,
 };
 if (Q.has("bones")) document.body.classList.add("bones");
@@ -68,6 +70,60 @@ const MODE_LABEL = { pose: "by pose", meaning: "by meaning", both: "pose and mea
 const KIND_FOR = { apart: "distance", reaching: "reach", handshake: "join", together: "join", hug: "enfold", wave: "signal" };
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ---- the other windows ---------------------------------------------------------
+// projector.html shows only the art, and postcard.html can sit open as a results page.
+// Neither has a camera. This window tells them what is happening, over a channel that
+// links pages of the same site in the same browser.
+const bus = "BroadcastChannel" in window ? new BroadcastChannel("gesture") : null;
+const wall = { work: null, collage: null };               // what the projector should be showing now
+function tell(msg) { try { if (bus) bus.postMessage(msg); } catch { /* a closed window is not a problem */ } }
+if (bus) bus.onmessage = e => {
+  if ((e.data || {}).type !== "hello") return;            // a projector window just opened. Catch it up
+  if (wall.collage) tell(wall.collage); else if (wall.work) tell(wall.work); else tell({ type: "idle" });
+};
+function tellWork(w) {
+  wall.work = { type: "work", src: opt.local ? `cache/img/${w.id}.jpg` : w.img, fallback: w.img,
+    work: { id: w.id, title: w.title, artist: w.artist, date: w.date } };
+  if (!wall.collage) tell(wall.work);
+}
+// The visitors' own skeletons moved onto the bodies in the work on the wall, in the work's
+// pixels, so the projector can draw them there. Each person takes the place and size of one
+// figure and keeps their own pose. For a work with no people the pair is fitted into the object.
+function landed(people, hit) {
+  const w = hit.work, flip = hit.mirrored ? -1 : 1, src = hit.mirrored ? [...people].reverse() : people, out = [];
+  const move = (p, cx, cy, tx, ty, k) => {
+    const q = new Array(51);
+    for (let j = 0; j < 17; j++) { q[j * 3] = Math.round(tx + (p[j * 3] - cx) * k * flip); q[j * 3 + 1] = Math.round(ty + (p[j * 3 + 1] - cy) * k); q[j * 3 + 2] = +p[j * 3 + 2].toFixed(2); }
+    return q;
+  };
+  if (hit.shape === undefined) {
+    const targets = [...hit.figs].map(bodyFrame).filter(Boolean).sort((a, b) => a.cx - b.cx);
+    src.forEach((p, i) => {
+      const v = bodyFrame(p), t = targets[Math.min(i, targets.length - 1)];
+      if (v && t) out.push(move(p, v.cx, v.cy, t.cx, t.cy, t.s / v.s));
+    });
+  } else if (w.box) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of src) for (let j = 0; j < 17; j++) if (p[j * 3 + 2] >= KP_CONF) { x0 = Math.min(x0, p[j * 3]); x1 = Math.max(x1, p[j * 3]); y0 = Math.min(y0, p[j * 3 + 1]); y1 = Math.max(y1, p[j * 3 + 1]); }
+    if (x1 > x0 && y1 > y0) {
+      const bx = w.box[0] * w.w, by = w.box[1] * w.h, bw = (w.box[2] - w.box[0]) * w.w, bh = (w.box[3] - w.box[1]) * w.h;
+      const k = Math.min(bw / (x1 - x0), bh / (y1 - y0));
+      for (const p of src) out.push(move(p, (x0 + x1) / 2, (y0 + y1) / 2, bx + bw / 2, by + bh / 2, k));
+    }
+  }
+  return out;
+}
+function tellPose(people) {
+  const hit = state.lit.cur;
+  if (!bus || !hit || wall.collage || !people.length) return;
+  tell({ type: "pose", id: hit.work.id, w: hit.work.w, h: hit.work.h, figs: landed(people, hit) });
+}
+function tellCollage(got, snaps) {
+  const C = state.collage;
+  if (got.canvas) got.canvas.toBlob(b => { if (b && C.payload === snaps) { wall.collage = { type: "collage", blob: b }; tell(wall.collage); } }, "image/jpeg", 0.9);
+  else { wall.collage = { type: "collage", url: got.url }; tell(wall.collage); }
+}
 
 // ---- a framed work on the wall ----------------------------------------------
 
@@ -447,7 +503,10 @@ const filterFn = (onView = state.onViewOnly) => !onView && !EXCLUDE.size && !sta
 // Works shown a moment ago cost a little, and so do other works from the same
 // series, so the wall keeps moving through the collection.
 const recentPenalty = now => wi => {
+  const C = state.collage;
+  if (C.phase === "rec" && C.taken.has(wi)) return 0.6;      // already caught for this collage, so the wall moves on to a new work
   if (state.lit.cur && state.lit.cur.wi === wi) return 0;
+  if (state.spent.has(wi)) return 0.15;                       // in an earlier collage today. Later visitors get other works
   const t = state.recent.get(wi), ts = state.recentSeries.get(state.index.works[wi].series);
   return (t === undefined ? 0 : 0.06 * Math.exp(-(now - t) / 20000)) +
     (ts === undefined ? 0 : 0.1 * Math.exp(-(now - ts) / 30000));
@@ -476,6 +535,7 @@ function endEncounter() {
 // ten in all. Each snapshot keeps the pose and the closest work not already taken. Then
 // collage/serve.py assembles those works into one still picture, which stays on the wall
 // until the two step away.
+const SHOWN = "Your connection. Try the layout and background buttons, or make the postcard. Step away to clear.";
 const collageEl = $("collage"), collageImg = collageEl.querySelector("img"), collageCanvas = collageEl.querySelector("canvas"), pickedEl = $("picked");
 const SNAPS = +Q.get("snaps") || 5, EVERY = (+Q.get("every") || 2) * 1000;      // five snapshots, two seconds apart. Ten seconds, as the rule says
 // A few titles are kept off a souvenir. ?pd=1 matches only works old enough to be cut up (data/pd.json).
@@ -489,7 +549,7 @@ function collagePose(people) {
 }
 async function askCollage(snaps, full = false) {
   if (HOSTED) {
-    const { renderCollage } = await import("./collage.js");
+    const { renderCollage } = await import("./collage.js?v=1796321206");
     const C = state.collage, rules = { layout: C.layout, ground: C.ground, cutall: Q.get("cut") !== "pd" };
     const out = await renderCollage(snaps, { ...rules, pd: state.pd });
     if (!out) throw new Error("none of the artwork loaded");
@@ -515,9 +575,11 @@ function showCollage(got) {
 }
 function resetCollage(hint = null) {
   const C = state.collage;
-  C.phase = "wait"; C.snaps = []; C.ready = 0; C.payload = null; C.hint = hint;
+  C.phase = "wait"; C.snaps = []; C.ready = 0; C.payload = null; C.hint = hint; C.taken = new Set();
   collageEl.hidden = true; collageEl.classList.remove("has"); pickedEl.replaceChildren();
   pickedEl.hidden = !C.on;
+  if (wall.collage) { wall.collage = null; tell({ type: "clear" }); if (wall.work) tell(wall.work); else tell({ type: "idle" }); }
+  else tell({ type: "progress", f: 0 });
   $("clear").hidden = !C.on; $("clear").disabled = true;
   $("cardBtn").disabled = true;
 }
@@ -541,21 +603,27 @@ function updateCollage(people, now) {
   if (C.phase === "wait") {
     if (!C.ready) C.ready = now;
     C.hint = "Hold on.";
-    if (now - C.ready > 700 && state.hits.length) { C.phase = "rec"; C.snaps = []; C.t0 = now; C.next = now + EVERY; pickedEl.replaceChildren(); $("clear").disabled = false; }
+    if (now - C.ready > 700 && state.hits.length) { C.phase = "rec"; C.snaps = []; C.taken = new Set(); C.t0 = now; C.next = now + EVERY; pickedEl.replaceChildren(); $("clear").disabled = false; }
     return;
   }
   C.hint = `Connect. ${Math.max(1, Math.ceil((C.t0 + SNAPS * EVERY - now) / 1000))}`;
+  if (now - (C.told || 0) > 150) { C.told = now; tell({ type: "progress", f: (now - C.t0) / (SNAPS * EVERY) }); }
   if (now < C.next) return;
   C.next = Math.max(C.next + EVERY, now + EVERY / 2);
   const used = new Set(C.snaps.map(sn => sn.work && sn.work.id));
-  const hit = state.hits.find(h => !used.has(h.work.id)) || state.hits[0];
+  // the work on the wall right now is the one that is caught, so what people saw is what they get
+  const cur = opt.mode !== "meaning" ? state.lit.cur : null;
+  const hit = (cur && !used.has(cur.work.id) ? cur : null) || state.hits.find(h => !used.has(h.work.id)) || state.hits[0];
   const w = hit && hit.work;
+  if (hit) C.taken.add(hit.wi);
   C.snaps.push({ t: Math.round(now - C.t0), people: collagePose(people), work: w ? { id: w.id, title: w.title, artist: w.artist, date: w.date, credit: w.credit, img: w.img } : null });
   if (w) {
     const im = new Image(); im.alt = w.title; im.src = opt.local ? `cache/img/${w.id}.jpg` : w.img;
     pickedEl.append(im);
   }
   if (C.snaps.length < SNAPS) return;
+  for (const wi of C.taken) state.spent.set(wi, 1);
+  while (state.spent.size > 400) state.spent.delete(state.spent.keys().next().value);
   C.hint = "Assembling.";
   C.phase = "make";
   const snaps = C.snaps;
@@ -566,20 +634,26 @@ function updateCollage(people, now) {
     if (state.collage.snaps !== snaps) return;
     collageEl.hidden = false; collageEl.classList.add("has");
     C.phase = "show"; C.payload = snaps; C.credits = got.credits; C.seen = performance.now();
-    C.hint = "Your connection. Try the layout and background buttons, or make the postcard. Step away to clear.";
+    C.hint = SHOWN;
     showRules();
+    tellCollage(got, snaps);                              // the projector gets the finished collage
+    makeCard(false);                                      // and the card is made at once, so a results page can show it
   }).catch(e => resetCollage(`No collage. ${e.message || e}.${HOSTED ? "" : " Is collage/serve.py running?"}`));
 }
 // The two rules that can be swapped while a collage is up. The same ten works are laid out again.
-const LAYOUT_NAMES = { spiral: "golden spiral", fill: "fill the page", diagonal: "diagonal" };
+// The last two layouts are made from the people and not from the works, and only the server can draw them.
+const LAYOUT_NAMES = { torn: "torn posters", ...(HOSTED ? {} : { montage: "photomontage", montage_bodies: "photomontage on your two bodies" }),      // torn posters is the piece. The rest are kept to compare
+  spiral: "golden spiral", fill: "fill the page", diagonal: "diagonal", ...(HOSTED ? {} : { two_inks: "two people, two inks", two_figures: "two figures" }) };
+const FOLLOWS = new Set(["two_inks", "two_figures", "montage", "montage_bodies", "torn"]);      // these bring their own plain paper
 const GROUND_NAMES = { martin: "Agnes Martin", plain: "plain monochromes", rothko: "Rothko", palette: "picked by the works' color", ...(HOSTED ? {} : { moon: "the moon" }) };
 function showRules() {
   const C = state.collage;
   $("rules").hidden = !C.on;
   $("layoutBtn").textContent = `Layout. ${LAYOUT_NAMES[C.layout] || C.layout}`;
-  $("groundBtn").textContent = C.layout === "fill" ? "Background. none, the works cover it" : `Background. ${GROUND_NAMES[C.ground] || C.ground}`;
+  $("groundBtn").textContent = C.layout === "fill" ? "Background. none, the works cover it" : FOLLOWS.has(C.layout) ? "Background. plain paper" : `Background. ${GROUND_NAMES[C.ground] || C.ground}`;
   $("soloBtn").textContent = state.solo ? "Testing alone. On, your mirror twin is the second person" : "Testing alone. Off";
   $("cardBtn").disabled = C.phase !== "show";
+  if ($("worksBtn")) $("worksBtn").textContent = state.only ? "Works. only ones with no people in them" : "Works. the whole collection";
 }
 function cycleRule(key, names) {
   const C = state.collage, list = Object.keys(names);
@@ -588,13 +662,18 @@ function cycleRule(key, names) {
   if (C.phase !== "show" || !C.payload) return;
   const snaps = C.payload, want = `${C.layout}/${C.ground}`;
   askCollage(snaps).then(got => {
-    if ((!got.url && !got.canvas) || C.payload !== snaps || want !== `${C.layout}/${C.ground}`) return;
-    C.credits = got.credits;
-    return showCollage(got);
+    if (C.payload !== snaps || want !== `${C.layout}/${C.ground}`) return;
+    if (!got.url && !got.canvas) { C.hint = `That layout could not be made. ${got.error || ""}`; return; }
+    C.hint = SHOWN;
+    C.credits = got.credits; C.saved = null;              // a new rule makes a new picture, so the card is made again
+    tellCollage(got, snaps);
+    return showCollage(got).then(() => makeCard(false));
   }).catch(() => {});
 }
 $("soloBtn").addEventListener("click", e => { state.solo = !state.solo; state.merge = null; applyMode(); resetCollage(); showRules(); e.currentTarget.blur(); });
 $("cardBtn").addEventListener("click", e => { makeCard(); e.currentTarget.blur(); });
+const toggleWorks = () => { state.only = state.only ? null : "shape"; state.lit.cur = null; resetCollage(); showRules(); };
+if ($("worksBtn")) $("worksBtn").addEventListener("click", e => { toggleWorks(); e.currentTarget.blur(); });
 $("layoutBtn").addEventListener("click", e => { cycleRule("layout", LAYOUT_NAMES); e.currentTarget.blur(); });
 $("groundBtn").addEventListener("click", e => { cycleRule("ground", GROUND_NAMES); e.currentTarget.blur(); });
 
@@ -604,45 +683,52 @@ function applyCollage() {
   state.lit.cur = null;
 }
 
-async function makeCard() {
+// One card for each encounter. It is saved as soon as the collage is up, so a results page
+// left open shows it without anyone pressing anything. open also brings that page up.
+const CARD_PAGE = () => `postcard.html${opt.local ? "?local=1" : ""}`;
+async function makeCard(open = true) {
   const C = state.collage;
-  if (C.on && C.phase === "show" && C.payload && HOSTED) {
-    // the postcard page draws the collage again itself, from the same works and rules
+  const show = () => { if (open) window.open(CARD_PAGE(), "gesture-card"); };
+  const save = card => {
     const serial = +(localStorage.getItem("gesture.serial") || 0) + 1;
     localStorage.setItem("gesture.serial", serial);
-    localStorage.setItem("gesture.card", JSON.stringify({ serial, made: Date.now(), rows: [],
-      collage: { hosted: { layout: C.layout, ground: C.ground, cutall: Q.get("cut") !== "pd" }, credits: C.credits || [], snaps: C.payload } }));
-    window.open("postcard.html", "gesture-card");
-    return;
-  }
+    localStorage.setItem("gesture.card", JSON.stringify({ serial, made: Date.now(), ...card }));
+    tell({ type: "card", serial });
+  };
   if (C.on && C.phase === "show" && C.payload) {
+    const snaps = C.payload;
+    if (C.saved === snaps) return show();                 // this encounter already has its card
+    if (HOSTED) {
+      // the postcard page draws the collage again itself, from the same works and rules
+      save({ rows: [], collage: { hosted: { layout: C.layout, ground: C.ground, cutall: Q.get("cut") !== "pd" }, credits: C.credits || [], snaps } });
+      C.saved = snaps;
+      return show();
+    }
     try {
-      const got = await askCollage(C.payload, true);
+      const got = await askCollage(snaps, true);
       if (got.full) {
-        const serial = +(localStorage.getItem("gesture.serial") || 0) + 1;
-        localStorage.setItem("gesture.serial", serial);
-        localStorage.setItem("gesture.card", JSON.stringify({ serial, made: Date.now(), rows: [], collage: { url: got.full, credits: got.credits, snaps: C.payload } }));
-        window.open("postcard.html?local=1", "gesture-card");
-        return;
+        if (C.saved !== snaps) { save({ rows: [], collage: { url: got.full, credits: got.credits, snaps } }); C.saved = snaps; }
+        return show();
       }
     } catch { setStatus("No collage server, so the card shows the matched works instead."); }
   }
+  if (!open) return;
   let rows = state.log.length ? state.log : state.lastEncounter;
   if (rows.some(r => r.people === 2)) rows = rows.filter(r => r.people === 2);
   if (!rows.length) return;
-  const serial = +(localStorage.getItem("gesture.serial") || 0) + 1;
-  localStorage.setItem("gesture.serial", serial);
-  localStorage.setItem("gesture.card", JSON.stringify({ serial, made: Date.now(), rows, read: state.lastRead, solo: state.solo }));
-  window.open(`postcard.html${opt.local ? "?local=1" : ""}`, "gesture-card");
+  save({ rows, read: state.lastRead, solo: state.solo });
+  show();
 }
+$("projBtn").addEventListener("click", e => { window.open("projector.html", "gesture-projector", "popup,width=1280,height=720"); e.currentTarget.blur(); });
+$("resultBtn").addEventListener("click", e => { window.open(CARD_PAGE(), "gesture-card"); e.currentTarget.blur(); });
 
 // Literal layer. Pick the closest work, but only change the wall when a better
 // one has stayed better for a moment.
 const DWELL = 420, MIN_HOLD = 1100, MARGIN = 0.14;
 function updateLiteral(people, now) {
   const L = state.lit;
-  let res = match(state.index, people, 8, { filter: filterFn(), penalty: recentPenalty(now) });
-  if (!res.hits.length && state.onViewOnly) res = match(state.index, people, 8, { filter: filterFn(false), penalty: recentPenalty(now) });
+  let res = match(state.index, people, 8, { filter: filterFn(), penalty: recentPenalty(now), only: state.only });
+  if (!res.hits.length && state.onViewOnly) res = match(state.index, people, 8, { filter: filterFn(false), penalty: recentPenalty(now), only: state.only });
   state.hits = res.hits;
   if (!res.hits.length) return;
   const best = res.hits[0];
@@ -652,8 +738,10 @@ function updateLiteral(people, now) {
     logContact(hit, people);
     state.recent.set(hit.wi, now); state.recentSeries.set(hit.work.series, now);
     litFrame.show({ work: hit.work, figs: hit.figs });
+    tellWork(hit.work);
   };
   if (!L.cur || L.kind !== people.length) { L.kind = people.length; return go(best); }
+  if (state.collage.phase === "rec" && state.collage.taken.has(L.cur.wi) && best.wi !== L.cur.wi) return go(best);      // just caught, show the next one
   const curD = dOf(L.cur.wi);
   if (best.wi === L.cur.wi) {
     L.cand = null;
@@ -721,6 +809,7 @@ function tick(now) {
     if (now - state.lastSeen > 1500 && state.lit.cur) {
       litFrame.clear(); assocFrame.clear(); state.lit.cur = null; state.assoc.kind = null;
       endEncounter();
+      wall.work = null; if (!wall.collage) tell({ type: "idle" });
       $("hint").textContent = "Two people. Stand in front of the camera and greet each other.";
     }
     return;
@@ -731,7 +820,7 @@ function tick(now) {
   if (state.collage.on && state.collage.hint) $("hint").textContent = state.collage.hint;
   if (now - state.lastMatch < 80 || !state.index) return;
   state.lastMatch = now;
-  if (opt.mode !== "meaning") updateLiteral(people, now);
+  if (opt.mode !== "meaning") { updateLiteral(people, now); tellPose(people); }
   if (opt.mode !== "pose") updateAssoc(gesture, now);
   if (!$("debug").hidden) debug(people, gesture);
 }
@@ -758,6 +847,7 @@ addEventListener("keydown", e => {
   if (k === "g") { state.collage.on = !state.collage.on; applyCollage(); }
   if (k === "l" && state.collage.on) cycleRule("layout", LAYOUT_NAMES);
   if (k === "k" && state.collage.on) cycleRule("ground", GROUND_NAMES);
+  if (k === "n" && state.collage.on) toggleWorks();
   if (k === "r" || k === "escape" || k === " ") { if (state.collage.on) { e.preventDefault(); resetCollage(); } }
   if (k === "s") { state.solo = !state.solo; state.merge = null; applyMode(); showRules(); }
   if (k === "o") { state.onViewOnly = !state.onViewOnly; state.lit.cur = null; applyMode(); }
