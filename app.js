@@ -27,6 +27,7 @@ import {
   buildIndex, match, classifyGesture, bodyFrame, pairGeometry, mirrorPerson, MP_TO_COCO, SKELETON, KP_CONF, TUNE,
 } from "./matcher.js";
 import { createDetector } from "./detect.js";
+import * as PIECE from "./piece.js";
 
 const Q = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);
@@ -84,7 +85,7 @@ if (bus) bus.onmessage = e => {
 };
 function tellWork(w) {
   wall.work = { type: "work", src: opt.local ? `cache/img/${w.id}.jpg` : w.img, fallback: w.img,
-    work: { id: w.id, title: w.title, artist: w.artist, date: w.date } };
+    work: { id: w.id, title: w.title, artist: w.artist, date: w.date, line: (said(w.id) || [])[0] } };
   if (!wall.collage) tell(wall.work);
 }
 // The visitors' own skeletons moved onto the bodies in the work on the wall, in the work's
@@ -498,8 +499,24 @@ function blockCurrent() {
   try { localStorage.setItem("gesture.blocked", JSON.stringify(BLOCKED)); } catch {}
   state.lit.cur = null;
 }
-const filterFn = (onView = state.onViewOnly) => !onView && !EXCLUDE.size && !state.collage.on ? null
-  : w => (!onView || w.onView) && !EXCLUDE.has(w.id) && (!state.collage.on || !SCREEN.test(w.title)) && (!pdOnly() || state.pd.has(w.id));
+const said = id => (state.claude && state.claude.works[id]) || null;          // [line, connection, people, unfit]
+const unfit = w => { const s = said(w.id); return !!s && s[3] > 0; };
+const filterFn = (onView = state.onViewOnly) => !onView && !EXCLUDE.size && !state.collage.on && !state.claude ? null
+  : w => (!onView || w.onView) && !EXCLUDE.has(w.id) && (!state.collage.on || !SCREEN.test(w.title)) && (!pdOnly() || state.pd.has(w.id)) && !unfit(w);
+// Which of Claude's kinds of connection suit what the two people are doing. The first list fits,
+// the second is near enough. A work Claude read as something else costs a little, so of the works
+// that stand the right way, the ones that mean the right thing come up first.
+const SUITS = {
+  hug: [["embracing"], ["holding", "touching"]], handshake: [["holding", "touching"], ["reaching", "facing"]],
+  together: [["side_by_side", "touching"], ["holding", "crowd"]], reaching: [["reaching", "facing"], ["touching", "holding"]],
+  wave: [["reaching", "facing"], ["apart"]], apart: [["apart", "facing"], ["side_by_side"]], alone: [["alone"], ["apart"]],
+};
+const MEANING = +(Q.get("meaning") ?? 0.08);                                    // ?meaning=0 turns it off
+const meaning = people => {
+  if (!state.claude || !MEANING) return () => 0;
+  const suits = SUITS[classifyGesture(people)], names = state.claude.connections, ix = state.index;
+  return wi => { const s = said(ix.works[wi].id); if (!s) return MEANING / 2; const c = names[s[1]]; return suits[0].includes(c) ? 0 : suits[1].includes(c) ? MEANING / 2 : MEANING; };
+};
 // Works shown a moment ago cost a little, and so do other works from the same
 // series, so the wall keeps moving through the collection.
 const recentPenalty = now => wi => {
@@ -537,7 +554,7 @@ function endEncounter() {
 // until the two step away.
 const SHOWN = "Your connection. Try the layout and background buttons, or make the postcard. Step away to clear.";
 const collageEl = $("collage"), collageImg = collageEl.querySelector("img"), collageCanvas = collageEl.querySelector("canvas"), pickedEl = $("picked");
-const SNAPS = +Q.get("snaps") || 5, EVERY = (+Q.get("every") || 2) * 1000;      // five snapshots, two seconds apart. Ten seconds, as the rule says
+const SNAPS = +Q.get("snaps") || PIECE.SNAPS, EVERY = Q.has("every") ? +Q.get("every") * 1000 : PIECE.EVERY;      // five snapshots, two seconds apart. Ten seconds, as the rule says
 // A few titles are kept off a souvenir. ?pd=1 matches only works old enough to be cut up (data/pd.json).
 // Without it the whole collection is matched and every matched work is cut. ?cut=pd matches everything but cuts only the public domain works.
 const SCREEN = /\b(defective|crippled?|insane|idiots?|lynch\w*|slaves?|corpses?|execution|hanged|morgue|wounded|dead|death)\b/i;
@@ -547,10 +564,13 @@ function collagePose(people) {
   const W = opt.sim ? SIM_W : sourceSize()[0];
   return people.map(p => Array.from(p, (v, i) => Math.round((state.mirrored && i % 3 === 0 ? W - v : v) * 10) / 10));
 }
+// Torn posters, the piece itself, is always made by collage.js, here and on the web alike,
+// so there is one copy of that rule. The other layouts on this machine still come from collage/serve.py.
+const inBrowser = () => HOSTED || state.collage.layout === "torn";
 async function askCollage(snaps, full = false) {
-  if (HOSTED) {
-    const { renderCollage } = await import("./collage.js?v=1796321206");
-    const C = state.collage, rules = { layout: C.layout, ground: C.ground, cutall: Q.get("cut") !== "pd" };
+  if (inBrowser()) {
+    const { renderCollage } = await import("./collage.js?v=1796324603");
+    const C = state.collage, rules = { layout: C.layout, ground: C.ground, cutall: Q.get("cut") !== "pd", local: opt.local };
     const out = await renderCollage(snaps, { ...rules, pd: state.pd });
     if (!out) throw new Error("none of the artwork loaded");
     return { canvas: out.canvas, credits: out.credits, rules };
@@ -616,7 +636,7 @@ function updateCollage(people, now) {
   const hit = (cur && !used.has(cur.work.id) ? cur : null) || state.hits.find(h => !used.has(h.work.id)) || state.hits[0];
   const w = hit && hit.work;
   if (hit) C.taken.add(hit.wi);
-  C.snaps.push({ t: Math.round(now - C.t0), people: collagePose(people), work: w ? { id: w.id, title: w.title, artist: w.artist, date: w.date, credit: w.credit, img: w.img } : null });
+  C.snaps.push({ t: Math.round(now - C.t0), people: collagePose(people), work: w ? { id: w.id, title: w.title, artist: w.artist, date: w.date, credit: w.credit, img: w.img, line: (said(w.id) || [])[0] || undefined } : null });
   if (w) {
     const im = new Image(); im.alt = w.title; im.src = opt.local ? `cache/img/${w.id}.jpg` : w.img;
     pickedEl.append(im);
@@ -698,9 +718,9 @@ async function makeCard(open = true) {
   if (C.on && C.phase === "show" && C.payload) {
     const snaps = C.payload;
     if (C.saved === snaps) return show();                 // this encounter already has its card
-    if (HOSTED) {
+    if (inBrowser()) {
       // the postcard page draws the collage again itself, from the same works and rules
-      save({ rows: [], collage: { hosted: { layout: C.layout, ground: C.ground, cutall: Q.get("cut") !== "pd" }, credits: C.credits || [], snaps } });
+      save({ rows: [], collage: { hosted: { layout: C.layout, ground: C.ground, cutall: Q.get("cut") !== "pd", local: opt.local }, credits: C.credits || [], snaps } });
       C.saved = snaps;
       return show();
     }
@@ -727,8 +747,9 @@ $("resultBtn").addEventListener("click", e => { window.open(CARD_PAGE(), "gestur
 const DWELL = 420, MIN_HOLD = 1100, MARGIN = 0.14;
 function updateLiteral(people, now) {
   const L = state.lit;
-  let res = match(state.index, people, 8, { filter: filterFn(), penalty: recentPenalty(now), only: state.only });
-  if (!res.hits.length && state.onViewOnly) res = match(state.index, people, 8, { filter: filterFn(false), penalty: recentPenalty(now), only: state.only });
+  const recent = recentPenalty(now), means = meaning(people), penalty = wi => recent(wi) + means(wi);
+  let res = match(state.index, people, 8, { filter: filterFn(), penalty, only: state.only });
+  if (!res.hits.length && state.onViewOnly) res = match(state.index, people, 8, { filter: filterFn(false), penalty, only: state.only });
   state.hits = res.hits;
   if (!res.hits.length) return;
   const best = res.hits[0];
@@ -868,6 +889,9 @@ async function main() {
   state.index = buildIndex(doc, shapeDoc, shapeBytes);
   const pd = await fetch("data/pd.json").then(r => r.ok ? r.json() : null).catch(() => null);
   if (pd) state.pd = new Set(pd.flat);
+  // What Claude said about each work when it read the collection (build/claude_read.py). A line, a kind of connection, how many people, and unfit or not
+  const read = await fetch("data/claude.json").then(r => r.ok ? r.json() : null).catch(() => null);
+  if (read && read.works) state.claude = read;
   const tags = await fetch("data/tags.json").then(r => r.ok ? r.json() : null).catch(() => null);
   if (tags && tags.works && tags.works.length) {
     state.tags = tags;
@@ -882,7 +906,7 @@ async function main() {
   setStatus(`${ix.works.length - nShape} works with figures out of ${ix.counts.scanned} scanned so far. ` +
     `${ix.pairs.n} pairs of figures, ${ix.singles.n} single figures.` +
     (nShape ? ` ${nShape} works matched by shape alone.` : "") +
-    (state.tags ? ` ${state.tags.works.length} works tagged by Claude.` : ""));
+    (state.claude ? ` ${Object.keys(state.claude.works).length} works read by Claude.` : state.tags ? ` ${state.tags.works.length} works tagged by Claude.` : ""));
   await setupInput();
   requestAnimationFrame(tick);
   if (!opt.sim) {

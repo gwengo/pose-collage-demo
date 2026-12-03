@@ -146,7 +146,7 @@ function showWork(m) {
     active = 1 - active;
     hideCollage(); idle(false);
     const w = m.work || {};
-    $("cap").innerHTML = `${esc(w.artist || "")}${w.artist ? ". " : ""}<i>${esc(w.title || "")}</i>${w.date ? ", " + esc(w.date) : ""}`;
+    $("cap").innerHTML = `${w.line ? esc(w.line) + "<br>" : ""}${esc(w.artist || "")}${w.artist ? ". " : ""}<i>${esc(w.title || "")}</i>${w.date ? ", " + esc(w.date) : ""}`;      // Claude's line first, when it has read the work
     $("cap").classList.add("on");
     outline(w.id, im, t);
   };

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gesture, a MoMA Connections prototype</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css?v=1796324603">
+</head>
+<body>
+<main id="wall">
+  <aside id="side">
+    <div id="camwrap">
+      <canvas id="cam" width="640" height="360"></canvas>
+      <div id="gesture" aria-live="polite"></div>
+    </div>
+    <button id="camBtn" type="button" hidden></button>
+    <p id="hint">Two people. Stand in front of the camera and greet each other.</p>
+    <button id="clear" type="button" hidden>Clear and start again</button>
+    <div id="rules" hidden>
+      <button id="soloBtn" type="button"></button>
+      <button id="layoutBtn" type="button"></button>
+      <button id="groundBtn" type="button"></button>
+      <button id="worksBtn" type="button"></button>
+      <button id="cardBtn" type="button">Make the postcard</button>
+    </div>
+    <div id="windows">
+      <button id="projBtn" type="button">Open the projector view</button>
+      <button id="resultBtn" type="button">Open the results page</button>
+    </div>
+    <p id="status">Loading</p>
+    <nav id="keys">
+      <span><kbd>M</kbd> <b id="modeLabel">by pose</b></span>
+      <span><kbd>B</kbd> bones</span>
+      <span><kbd>O</kbd> <b id="viewLabel">whole collection</b></span>
+      <span><kbd>S</kbd> <b id="soloLabel">solo test</b></span>
+      <span><kbd>G</kbd> <b id="collageLabel">collage off</b></span>
+      <span><kbd>Space</kbd> clear and start again</span>
+      <span><kbd>C</kbd> postcard</span>
+      <span><kbd>D</kbd> debug</span>
+      <span><kbd>X</kbd> never show this one</span>
+    </nav>
+    <pre id="debug" hidden></pre>
+  </aside>
+  <section id="stage"><div id="picked" hidden></div><div id="collage" hidden><img alt="Collage made from the pose of the people at the camera"><canvas width="2400" height="1600" hidden></canvas></div></section>
+</main>
+<video id="video" playsinline muted loop></video>
+<script type="module" src="app.js?v=1796324603"></script>
+</body>
+</html>

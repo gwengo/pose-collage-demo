@@ -54,8 +54,9 @@ function tone(cv) {
 
 // One work, as the piece it gives. Its figures or its object cut out along the stored
 // outline, or the whole work when there is no outline (or it may not be cut).
-async function pieceOf(work, mayCut) {
-  const [im, cut] = await Promise.all([loadImage(work.img), mayCut ? cutFor(work.id) : null]);
+async function pieceOf(work, mayCut, local = false) {
+  // on the machine that holds the image cache the picture is read from there, with MoMA's server to fall back on
+  const [im, cut] = await Promise.all([(local ? loadImage(new URL(`./cache/img/${work.id}.jpg`, import.meta.url).href) : Promise.resolve(null)).then(i => i || loadImage(work.img)), mayCut ? cutFor(work.id) : null]);
   if (!im) return null;
   const whole = makeCanvas(im.naturalWidth, im.naturalHeight);
   whole.getContext("2d").drawImage(im, 0, 0);
@@ -210,6 +211,7 @@ function layTorn(ctx, ps, r, people) {
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   const sheets = order.slice(0, 6).map(i => ps[i]), top = Math.max(1, sheets.length - 1);
   const small = makeCanvas(MW, MH), sctx = small.getContext("2d");
+  const owner = new Uint8Array(MW * MH);                 // which sheet shows at each place, counted from 0. The bottom sheet is everywhere to begin with
   sheets.forEach((p, d) => {
     const sheet = makeCanvas(W, H), g = sheet.getContext("2d"), k = Math.max(W / p.whole.width, H / p.whole.height) * 1.001;
     g.imageSmoothingQuality = "high";
@@ -255,12 +257,13 @@ function layTorn(ctx, ps, r, people) {
       sctx.putImageData(im, 0, 0);
       g.imageSmoothingEnabled = false;
       g.globalCompositeOperation = "destination-in"; g.drawImage(small, 0, 0, W, H);
-      for (let i = 0; i < core.length; i++) if (!core[i]) px[i * 4 + 3] = 0;
+      for (let i = 0; i < core.length; i++) { if (!hole[i]) owner[i] = d; if (!core[i]) px[i * 4 + 3] = 0; }
       sctx.putImageData(im, 0, 0);
       g.globalCompositeOperation = "source-over"; g.drawImage(small, 0, 0, W, H);
     }
     ctx.drawImage(sheet, 0, 0);
   });
+  return { w: MW, h: MH, owner, works: sheets.map(p => p.work) };      // so a page can tell which work is under a finger
 }
 // The surface the picture sits on. A plain weave, each cell one thread crossing over, some
 // threads fatter than others. It lightens as much as it darkens. The printed card gets wider
@@ -314,7 +317,10 @@ async function drawGround(ctx, kind, ps, r) {
   return { id: g.id, artist: g.artist, title: g.title, date: g.date, credit: g.credit };
 }
 
-export async function renderCollage(snaps, { layout = "torn", ground = "martin", cutall = true, pd = null, print = false } = {}) {
+// stamp is the line in the corner (the card's name, number and date). Without it the count of poses and works is given.
+// local reads artwork from cache/img. The answer also has regions when the layout is torn posters,
+// a small map of which work shows where (see layTorn).
+export async function renderCollage(snaps, { layout = "torn", ground = "martin", cutall = true, pd = null, print = false, stamp = "", local = false } = {}) {
   const works = [], seen = new Map();
   for (const sn of snaps) {
     const w = sn.work;
@@ -325,13 +331,13 @@ export async function renderCollage(snaps, { layout = "torn", ground = "martin",
   if (!works.length) return null;
   const r = rng(hash(works.map(w => w.id).join(",") + `|${layout}|${ground}|${cutall}`));
   const torn = layout === "torn";                                // whole sheets, so nothing needs cutting out
-  const ps = (await Promise.all(works.map(w => pieceOf(w, !torn && (cutall || (pd && pd.has(w.id))))))).filter(Boolean);
+  const ps = (await Promise.all(works.map(w => pieceOf(w, !torn && (cutall || (pd && pd.has(w.id))), local)))).filter(Boolean);
   if (!ps.length) return null;
   const canvas = makeCanvas(W, H), ctx = canvas.getContext("2d");
   ctx.imageSmoothingQuality = "high";
-  let under = null;
+  let under = null, regions = null;
   if (torn) {
-    layTorn(ctx, ps, r, (snaps[snaps.length - 1] || {}).people);
+    regions = layTorn(ctx, ps, r, (snaps[snaps.length - 1] || {}).people);
     weave(ctx, print ? 0.6 : 1, print ? 16 : 10);
   } else if (layout === "fill") layFill(ctx, ps, r);
   else {
@@ -339,12 +345,12 @@ export async function renderCollage(snaps, { layout = "torn", ground = "martin",
     (layout === "diagonal" ? layDiagonal : laySpiral)(ctx, ps, r);
   }
   // what the machine says, in a plain fixed width face
-  const text = `${snaps.length} POSES  ${works.length} WORKS`;
+  const text = stamp || `${snaps.length} POSES  ${works.length} WORKS`;
   ctx.font = "bold 30px ui-monospace, Menlo, Consolas, monospace";
   const tw = ctx.measureText(text).width;
   ctx.fillStyle = "rgb(240,242,246)"; ctx.fillRect(W - tw - 92, H - 96, tw + 32, 52);
   ctx.fillStyle = COBALT; ctx.textBaseline = "middle"; ctx.fillText(text, W - tw - 76, H - 69);
   const credits = ps.map(p => ({ id: p.work.id, artist: p.work.artist, title: p.work.title, date: p.work.date, credit: p.work.credit }));
   if (under && !credits.some(c => c.id === under.id)) credits.push(under);
-  return { canvas, credits };
+  return { canvas, credits, regions };
 }

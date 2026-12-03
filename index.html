@@ -3,48 +3,156 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gesture, a MoMA Connections prototype</title>
+<title>Pose Modern</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=1796321206">
+<!--
+  Pose Modern, the clean version. One page from the webcam to the card.
+
+  Start, ten seconds in front of the camera, then the card. The front of the card is the
+  torn poster. Point at any part of it to see which work it is and press to read about it.
+  Flip the card to see each pose beside the work it matched.
+
+  The same page runs the installation. Everything it knows how to do comes from the shared
+  modules (piece.js, engine.js, collage.js, card.js), so the rule, the collage and the card
+  are each written once.
+
+  ?install=1   the installation. Tells the projector view what to show, saves a card for
+               printing after every encounter, and clears when the visitors walk away
+  ?local=1     read artwork from cache/img on this machine
+  ?solo=1      one person and a mirror twin        ?works=objects  only works with no people in them
+  ?cam=iphone  open the camera with this word in its name
+  ?sim=1       two stand in people, no camera      ?auto=1  skip the first screen
+-->
+<style>
+:root { --paper: #f4f2ee; --ink: #111; --soft: #6f6b64; --line: #d8d4cc; --cobalt: #244ec4;
+  --sans: "Helvetica Neue", Helvetica, Arial, sans-serif; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--paper); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+body { display: flex; flex-direction: column; min-height: 100%; }
+button { font: inherit; color: inherit; background: none; border: 1.5px solid var(--ink); padding: .7em 1.1em; cursor: pointer; border-radius: 0; }
+button:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
+button.main { background: var(--ink); color: var(--paper); }
+button.main:hover:not(:disabled) { background: var(--cobalt); border-color: var(--cobalt); }
+button:disabled { opacity: .35; cursor: default; }
+.mono { font-family: var(--mono); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--soft); }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 2em; padding: 18px 28px 14px; border-bottom: 1.5px solid var(--ink); }
+header b { font-size: 17px; letter-spacing: -.01em; }
+section { flex: 1; display: none; min-height: 0; }
+body.start #start, body.live #live, body.result #result { display: flex; }
+
+/* the first screen */
+#start { flex-direction: column; justify-content: center; padding: 6vh 28px; max-width: 980px; }
+#start h1 { font-size: clamp(54px, 11vw, 150px); line-height: .9; letter-spacing: -.045em; margin: 0 0 .35em; font-weight: 700; }
+#rules { list-style: none; margin: 0 0 2.2em; padding: 0; border-top: 1.5px solid var(--ink); }
+#rules li { display: grid; grid-template-columns: 9.5em 1fr; gap: 1em; padding: 1em 0; border-bottom: 1px solid var(--line); font-size: clamp(18px, 2.3vw, 27px); line-height: 1.22; letter-spacing: -.01em; }
+#rules li span { padding-top: .45em; }
+#go { display: flex; gap: 1.4em; align-items: center; flex-wrap: wrap; }
+#go label { color: var(--soft); font-size: 15px; display: flex; gap: .5em; align-items: center; cursor: pointer; }
+#note { color: var(--soft); font-size: 14px; line-height: 1.45; margin-top: 2.2em; max-width: 46em; }
+
+/* in front of the camera */
+#live { flex-direction: column; padding: 18px 28px 22px; gap: 14px; }
+#stage { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1.25fr; gap: 18px; }
+#cam { position: relative; background: #151515; overflow: hidden; min-height: 0; }
+#cam video, #cam canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#cam.mirror video, #cam.mirror canvas { transform: scaleX(-1); }
+#cam video { opacity: .55; filter: grayscale(1); }
+#wall { margin: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+#wall div { flex: 1; min-height: 0; position: relative; }
+#wall img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: left top; opacity: 0; transition: opacity .35s; }
+#wall img.on { opacity: 1; }
+#wall figcaption { font-size: 15px; line-height: 1.35; min-height: 4.1em; }
+#wall figcaption i { font-style: italic; } #wall figcaption em { color: var(--cobalt); font-style: normal; display: block; }
+#say { font-size: clamp(22px, 3.4vw, 40px); letter-spacing: -.02em; font-weight: 700; min-height: 1.2em; }
+#bar { height: 6px; background: var(--line); } #bar i { display: block; height: 100%; width: 0; background: var(--ink); }
+#caught { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+#caught li { aspect-ratio: 3 / 2; border: 1px solid var(--line); position: relative; overflow: hidden; }
+#caught li::before { content: attr(data-n); position: absolute; left: 6px; top: 5px; font: 11px var(--mono); color: var(--soft); z-index: 1; }
+#caught img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#camBtn { position: absolute; left: 10px; bottom: 10px; z-index: 2; font-size: 12px; padding: .45em .7em; border-color: #fff; color: #fff; background: rgba(0,0,0,.35); }
+
+/* the card */
+#result { flex-direction: column; padding: 18px 28px 22px; gap: 16px; }
+#table { flex: 1; min-height: 0; display: grid; grid-template-columns: 92px minmax(0, 1fr) 290px; gap: 22px; align-items: start; }
+#layers { display: flex; flex-direction: column; gap: 10px; }
+#layers button { padding: 0; border: 2px solid transparent; position: relative; background: #fff; display: block; width: 100%; height: 0; padding-bottom: 100%; overflow: hidden; }
+#layers button img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+#layers button::before { content: attr(data-n); position: absolute; left: 5px; top: 4px; font: 11px var(--mono); color: #fff; mix-blend-mode: difference; z-index: 1; }
+#layers button.on, #layers button:hover { border-color: var(--cobalt); background: #fff; }
+#card { perspective: 2200px; max-height: 100%; }
+#flipper { position: relative; aspect-ratio: 3 / 2; width: 100%; max-height: 72vh; margin: 0 auto; transform-style: preserve-3d; transition: transform .7s cubic-bezier(.3, .1, .2, 1); }
+#card.flipped #flipper { transform: rotateY(180deg); }
+.face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: #fff; box-shadow: 0 1px 0 rgba(0,0,0,.25), 0 14px 34px rgba(0,0,0,.16); }
+.face canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.face.back { transform: rotateY(180deg); }
+#front { cursor: pointer; } #glow { pointer-events: none; opacity: 0; transition: opacity .18s; } #glow.on { opacity: 1; }
+#detail { font-size: 15px; line-height: 1.4; }
+#detail .n { font: 500 13px var(--mono); color: var(--cobalt); margin-bottom: .6em; }
+#detail img { max-width: 100%; max-height: 200px; display: block; margin-bottom: .9em; }
+#detail b { display: block; font-size: 18px; letter-spacing: -.01em; }
+#detail i { display: block; } #detail .read { color: var(--cobalt); margin: .8em 0; font-size: 17px; line-height: 1.3; }
+#detail .credit { color: var(--soft); font-size: 13px; margin: .6em 0; }
+#detail canvas { width: 130px; height: 110px; display: block; margin: .6em 0 0; }
+#detail a { color: var(--ink); } #detail p { margin: 0; }
+#acts { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+#acts .mono { margin-left: auto; }
+
+@media (max-width: 860px) {
+  header { padding: 14px 16px 10px; } header .mono { display: none; }
+  #start, #live, #result { padding-left: 16px; padding-right: 16px; }
+  #rules li { grid-template-columns: 1fr; gap: .2em; }
+  #stage { grid-template-columns: 1fr; grid-template-rows: 1.2fr 1fr; }
+  #table { grid-template-columns: 1fr; }
+  #layers { flex-direction: row; } #layers button { width: 19%; padding-bottom: 19%; }
+  #flipper { max-height: none; }
+}
+</style>
 </head>
-<body>
-<main id="wall">
-  <aside id="side">
-    <div id="camwrap">
-      <canvas id="cam" width="640" height="360"></canvas>
-      <div id="gesture" aria-live="polite"></div>
-    </div>
-    <button id="camBtn" type="button" hidden></button>
-    <p id="hint">Two people. Stand in front of the camera and greet each other.</p>
-    <button id="clear" type="button" hidden>Clear and start again</button>
-    <div id="rules" hidden>
-      <button id="soloBtn" type="button"></button>
-      <button id="layoutBtn" type="button"></button>
-      <button id="groundBtn" type="button"></button>
-      <button id="worksBtn" type="button"></button>
-      <button id="cardBtn" type="button">Make the postcard</button>
-    </div>
-    <div id="windows">
-      <button id="projBtn" type="button">Open the projector view</button>
-      <button id="resultBtn" type="button">Open the results page</button>
-    </div>
-    <p id="status">Loading</p>
-    <nav id="keys">
-      <span><kbd>M</kbd> <b id="modeLabel">by pose</b></span>
-      <span><kbd>B</kbd> bones</span>
-      <span><kbd>O</kbd> <b id="viewLabel">whole collection</b></span>
-      <span><kbd>S</kbd> <b id="soloLabel">solo test</b></span>
-      <span><kbd>G</kbd> <b id="collageLabel">collage off</b></span>
-      <span><kbd>Space</kbd> clear and start again</span>
-      <span><kbd>C</kbd> postcard</span>
-      <span><kbd>D</kbd> debug</span>
-      <span><kbd>X</kbd> never show this one</span>
-    </nav>
-    <pre id="debug" hidden></pre>
-  </aside>
-  <section id="stage"><div id="picked" hidden></div><div id="collage" hidden><img alt="Collage made from the pose of the people at the camera"><canvas width="2400" height="1600" hidden></canvas></div></section>
-</main>
-<video id="video" playsinline muted loop></video>
-<script type="module" src="app.js?v=1796321206"></script>
+<body class="start">
+<header><b id="name">Pose Modern</b><span class="mono" id="headRule"></span></header>
+
+<section id="start">
+  <h1 id="big">Pose Modern</h1>
+  <ol id="rules">
+    <li><span class="mono">For two people</span><div id="rulePeople"></div></li>
+    <li><span class="mono">For the machine</span><div id="ruleMachine"></div></li>
+  </ol>
+  <div id="go">
+    <button class="main" id="startBtn" type="button" disabled>Loading the collection</button>
+    <label><input type="checkbox" id="solo"> I am alone. Give me a mirror twin</label>
+  </div>
+  <p id="note">Your camera picture stays on this device. It is read here to find how you stand and it is not recorded or sent anywhere. The works come from the collection of The Museum of Modern Art, New York.</p>
+</section>
+
+<section id="live">
+  <div id="stage">
+    <div id="cam"><video playsinline muted></video><canvas id="bones"></canvas><button id="camBtn" type="button" hidden>Switch camera</button></div>
+    <figure id="wall"><div><img alt=""><img alt=""></div><figcaption id="cap"></figcaption></figure>
+  </div>
+  <div id="say"></div>
+  <div id="bar"><i></i></div>
+  <ol id="caught"></ol>
+</section>
+
+<section id="result">
+  <div id="table">
+    <aside id="layers" aria-label="The works in this poster"></aside>
+    <div id="card"><div id="flipper">
+      <div class="face front" id="frontFace"><canvas id="glow"></canvas></div>
+      <div class="face back" id="backFace"></div>
+    </div></div>
+    <aside id="detail"></aside>
+  </div>
+  <nav id="acts">
+    <button class="main" id="flipBtn" type="button">Flip the card</button>
+    <button id="saveBtn" type="button">Save the picture</button>
+    <button id="printBtn" type="button">Print the postcard</button>
+    <button id="againBtn" type="button">Start again</button>
+    <button id="projBtn" type="button" hidden>Open the projector view</button>
+    <span class="mono" id="stamp"></span>
+  </nav>
+</section>
+
+<script type="module" src="web.js?v=1796324603"></script>
 </body>
 </html>
