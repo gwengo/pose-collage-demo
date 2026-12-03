@@ -1,0 +1,77 @@
+:root {
+  --wall: #f4f2ee;
+  --ink: #111;
+  --soft: #77736c;
+  --line: #d9d5cd;
+  --accent: #e4002b;
+  font-family: "Franklin Gothic Medium", "Franklin Gothic", "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; background: var(--wall); color: var(--ink); overflow: hidden; }
+
+/* kept in the page but out of sight. Some browsers stop decoding a display none video */
+#video { position: fixed; left: 0; top: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
+
+#wall { display: grid; grid-template-columns: minmax(260px, 24vw) 1fr; height: 100vh; }
+
+#side { padding: 28px 24px; display: flex; flex-direction: column; gap: 14px; border-right: 1px solid var(--line); min-height: 0; }
+#camwrap { position: relative; }
+#cam { width: 100%; height: auto; display: block; background: #1a1a1a; }
+#gesture {
+  position: absolute; left: 0; bottom: 0; padding: 5px 9px 4px;
+  background: var(--ink); color: #fff; font-size: 13px; letter-spacing: .08em; text-transform: uppercase;
+}
+#gesture:empty { display: none; }
+#hint { margin: 6px 0 0; font-size: 19px; line-height: 1.25; max-width: 16em; }
+#clear { font: inherit; font-size: 17px; padding: 14px 18px; border: 2px solid var(--ink); background: var(--ink); color: #fff; cursor: pointer; text-align: left; }
+#clear:hover, #clear:focus-visible { background: #fff; color: var(--ink); outline: none; }
+#clear:disabled { opacity: .3; cursor: default; background: var(--ink); color: #fff; }
+#rules { display: flex; flex-direction: column; gap: 6px; }
+#rules button { font: inherit; font-size: 14px; padding: 9px 12px; border: 1px solid var(--ink); background: #fff; color: var(--ink); cursor: pointer; text-align: left; }
+#rules button:hover, #rules button:focus-visible { background: var(--ink); color: #fff; outline: none; }
+#status { margin: 0; font-size: 12px; color: var(--soft); line-height: 1.4; }
+#keys { margin-top: auto; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--soft); }
+#keys b { color: var(--ink); font-weight: normal; }
+kbd { display: inline-block; min-width: 1.7em; text-align: center; border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; font: inherit; font-size: 11px; background: #fff; margin-right: 4px; }
+#debug { font: 11px/1.35 ui-monospace, Menlo, monospace; color: #333; white-space: pre-wrap; margin: 0; max-height: 40vh; overflow: auto; }
+
+#stage { display: flex; gap: 3vw; padding: 5vh 4vw 4vh; min-width: 0; min-height: 0; position: relative; }
+#collage { position: absolute; inset: 0; background: #0e1118; z-index: 2; }
+#collage img, #collage canvas { width: 100%; height: 100%; object-fit: contain; display: block; opacity: 0; }
+#collage.has img, #collage.has canvas { opacity: 1; }
+.frame { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2.2vh; }
+.frame .how { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--soft); min-height: 1.2em; }
+.frame .art { position: relative; flex: 1 1 0; min-height: 0; }
+.frame .art img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: left top;
+  opacity: 0; transition: opacity .7s ease;
+}
+.frame .art img.on { opacity: 1; }
+.frame .art canvas { position: absolute; left: 0; top: 0; pointer-events: none; opacity: 0; transition: opacity .3s; }
+body.bones .frame .art canvas { opacity: 1; }
+
+.label { min-height: 8.6em; max-width: 34em; font-size: clamp(14px, 1.15vw, 19px); line-height: 1.3; transition: opacity .4s; }
+.label .artist { font-weight: bold; }
+.label .title { font-style: italic; }
+.label .medium, .label .credit { color: var(--soft); font-size: .86em; }
+.label .read { margin-top: .5em; font-size: .92em; }
+.label .read i { color: var(--soft); font-style: normal; }
+.label a { color: inherit; text-decoration: none; border-bottom: 1px solid var(--line); font-size: .86em; }
+.label a:hover { border-color: var(--ink); }
+.label .onview { color: var(--accent); font-size: .86em; margin-left: .6em; }
+.frame.empty .label { opacity: 0; }
+
+body.dragging #wall { outline: 3px dashed var(--soft); outline-offset: -10px; }
+
+@media (max-width: 800px) {
+  #wall { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  #side { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); padding: 12px; }
+  #camwrap { width: 40vw; }
+  #keys { margin: 0; }
+  #hint { font-size: 15px; }
+}
+
+/* the works taken so far in this encounter, one per snapshot */
+#picked { position: absolute; left: 4vw; right: 4vw; bottom: 1.2vh; height: 9vh; display: flex; gap: 8px; z-index: 1; }
+#picked img { height: 100%; width: auto; max-width: 9%; object-fit: contain; object-position: left bottom; }

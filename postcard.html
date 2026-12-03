@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postcard, Gesture</title>
+<link rel="icon" href="data:,">
+<!--
+  The postcard for one encounter. This page settles sizing and plumbing, not the look.
+  Every work that went up is placed on a card drawn at real print resolution, with its
+  credit. Where the pieces go is decided by one small function (LAYOUTS below), so the
+  rule can be swapped without touching anything else.
+
+  Opened by the app when you press C. It reads the encounter from localStorage.
+  postcard.html?demo=1 builds a sample so it can be worked on without a camera.
+
+  ?size=4x6      paper. 4x6 (default), selphy (100 by 148 mm), 5x7, qsl (5.5 by 3.5), a6,
+                 avery (5.5 by 4.25, the Avery 3380 perforated postcards, four to a letter sheet)
+  ?sheet=1       print on a whole Avery sheet instead of one card. Sets size=avery
+  ?copies=2      with sheet, how many copies of the card (one each for the two people)
+  ?slot=1        with sheet, which of the four positions to start at, so a sheet with two
+                 cards already torn off can go through again with slot=3
+  ?portrait=1    turn the paper upright
+  ?dpi=300       print resolution
+  ?safe=0.15     inches kept clear on every edge. Borderless printers trim a little, and
+                 no work may be cut by the edge. 0.25 on Avery sheets, since an office
+                 printer cannot print to the edge of the paper
+  ?credits=front credits in a strip under the collage (default, works on one sided printers)
+  ?credits=back  the whole front is collage and a second page carries the credits
+  ?layout=grid   no work covers another (default). scatter lets them overlap
+  ?max=6         most works on one card. The longest held are kept
+  ?type=5.5      credit text size in points
+  ?local=1       artwork from cache/img and cutout masks from cache/masks
+  ?nocut=1       never remove a background, even for objects
+  ?guides=0      hide the dashed safe area on screen (it never prints)
+  ?bleed=1       collage cards only. The collage fills the card and the edge trims it
+-->
+<style>
+body { margin: 0; background: #e9e6df; color: #111; font: 13px/1.45 "Helvetica Neue", Helvetica, Arial, sans-serif; }
+#bar { padding: 16px 28px 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+#bar button { font: inherit; padding: 5px 12px; }
+#sheet { display: flex; flex-wrap: wrap; gap: 28px; padding: 20px 28px; align-items: flex-start; }
+.side { position: relative; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.18); flex: none; }
+.side canvas { display: block; width: 100%; height: 100%; }
+.guide { position: absolute; border: 1px dashed rgba(228,0,43,.75); pointer-events: none; }
+#notes { max-width: 640px; padding: 0 28px 40px; }
+#notes h2 { font-size: 14px; margin: 0 0 6px; }
+#notes table { border-collapse: collapse; font-size: 12px; }
+#notes td, #notes th { text-align: left; font-weight: normal; padding: 3px 12px 3px 0; border-bottom: 1px solid #cfcbc2; vertical-align: top; }
+#notes th { color: #6f6b64; }
+#notes p { margin: 8px 0; color: #444; }
+#empty { padding: 40px; font-size: 16px; }
+.page { position: relative; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.18); flex: none; }
+.page .side { position: absolute; box-shadow: none; background: none; }
+.perf { position: absolute; inset: 0; border: 1px dashed #b9b4a8; pointer-events: none; }
+@media screen { .side { zoom: 1.3; } .page { zoom: .8; } .page .side { zoom: 1; } }
+@media print {
+  body { background: none; } #bar, #notes, .guide, .perf { display: none; }
+  #sheet { display: block; padding: 0; }
+  .side, .page { box-shadow: none; break-after: page; page-break-after: always; }
+  .page .side { break-after: auto; page-break-after: auto; }
+}
+</style>
+<style id="page"></style>
+</head>
+<body>
+<div id="bar" hidden>
+  <button id="print">Print</button>
+  <button id="saveFront">Save front PNG</button>
+  <button id="saveBack" hidden>Save back PNG</button>
+  <span id="msg"></span>
+</div>
+<div id="sheet"></div>
+<aside id="notes"></aside>
+<script type="module">
+const Q = new URLSearchParams(location.search);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = (k, d) => Q.has(k) && Number.isFinite(+Q.get(k)) ? +Q.get(k) : d;
+
+// ---- paper ------------------------------------------------------------------
+const SIZES = { "4x6": [6, 4], selphy: [5.827, 3.937], "5x7": [7, 5], qsl: [5.5, 3.5], a6: [5.827, 4.134], avery: [5.5, 4.25] };  // inches, long side first
+const SHEET = Q.has("sheet") && Q.get("sheet") !== "0";      // four cards on one letter sheet
+const SIZE = SHEET ? "avery" : SIZES[Q.get("size")] ? Q.get("size") : "4x6";
+let [PW, PH] = SIZES[SIZE];
+if (Q.has("portrait") && Q.get("portrait") !== "0") [PW, PH] = [PH, PW];
+const DPI = num("dpi", 300), SAFE = num("safe", SIZE === "avery" ? 0.25 : 0.15), TYPE = num("type", 5.5), MAXP = num("max", 6);
+const COPIES = Math.max(1, Math.min(4, num("copies", 2))), SLOT = Math.max(1, Math.min(4, num("slot", 1)));
+const CREDITS = Q.get("credits") === "back" ? "back" : "front";
+const LAYOUT = Q.get("layout") === "scatter" ? "scatter" : "grid";
+const LOCAL = Q.has("local"), PAPER = Q.get("paper") ? "#" + Q.get("paper") : "#ffffff";
+const PLACE = Q.get("place") || "The Museum of Modern Art, New York";
+const RULE = "Connect with the other person for ten seconds.";
+const FONT = `"Helvetica Neue", Helvetica, Arial, sans-serif`;
+const INK = "#111", SOFT = "#6f6b64";
+const px = inch => Math.round(inch * DPI), pt = p => p / 72 * DPI;
+const W = px(PW), H = px(PH);
+// Only photographs of objects lose their background. A print or a drawing keeps its
+// sheet, because there the paper is part of the work.
+const CUT = new Set(["Design", "Sculpture", "Architecture"]);
+
+// ---- the encounter ------------------------------------------------------------
+const work = (r, prefix) => ({ id: r[0], title: r[1], artist: r[2], date: r[3], medium: r[4], credit: r[5], cls: r[6],
+  img: prefix + r[8], w: r[9], h: r[10], box: Array.isArray(r[11]) && r[11].length === 4 && typeof r[11][0] === "number" ? r[11] : null });
+
+async function demoCard() {
+  const [ix, sh] = await Promise.all(["data/index.json", "data/shapes.json"].map(u => fetch(u).then(r => r.json())));
+  const find = (doc, id) => { const r = doc.works.find(r => r[0] === id); return r && work(r, doc.imgPrefix); };
+  const want = [[ix, 53510, 0], [sh, 112468, 1500], [ix, 217668, 3400], [sh, 3128, 5200], [ix, 193828, 6300], [sh, 2744, 8700]];
+  const t0 = Date.now() - 10000;
+  return { serial: 0, made: t0 + 10000, demo: true,
+    rows: want.map(([doc, id, dt]) => ({ t: t0 + dt, gesture: "", people: 2, work: find(doc, id) })).filter(r => r.work) };
+}
+
+// One piece per work, in the order they went up. How long each one held is its weight.
+function pieces(card) {
+  const by = new Map(), rows = card.rows;
+  rows.forEach((r, i) => {
+    const next = rows[i + 1] ? rows[i + 1].t : (card.made || r.t + 3000);
+    const hold = Math.min(10000, Math.max(300, next - r.t));
+    const p = by.get(r.work.id);
+    if (p) p.hold += hold; else by.set(r.work.id, { work: r.work, t: r.t, hold });
+  });
+  let ps = [...by.values()];
+  if (ps.length > MAXP) { const keep = new Set([...ps].sort((a, b) => b.hold - a.hold).slice(0, MAXP)); ps = ps.filter(p => keep.has(p)); }
+  ps.forEach((p, i) => { p.n = i + 1; p.wt = Math.sqrt(Math.min(6000, Math.max(800, p.hold))); });
+  return ps;
+}
+
+// MoMA's image server lets other sites read its pictures, so asking politely keeps the card savable as a PNG
+const load = src => new Promise(res => { const im = new Image(); if (/^https?:/.test(src)) im.crossOrigin = "anonymous"; im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+const canvas = (w, h) => Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
+
+// Where the object sits in its mask, as a rectangle in image pixels.
+function maskBox(m) {
+  const s = 256 / Math.max(m.naturalWidth, m.naturalHeight), c = canvas(m.naturalWidth * s, m.naturalHeight * s);
+  const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(m, 0, 0, c.width, c.height);
+  const d = g.getImageData(0, 0, c.width, c.height).data;
+  let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4] > 40) {
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (x1 < 0) return null;
+  const pad = 2;
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(c.width, x1 + 1 + pad); y1 = Math.min(c.height, y1 + 1 + pad);
+  return [x0 / s, y0 / s, (x1 - x0) / s, (y1 - y0) / s];
+}
+
+async function prepare(p) {
+  const w = p.work;
+  p.img = (LOCAL && await load(`cache/img/${w.id}.jpg`)) || await load(w.img);
+  if (!p.img) return false;
+  p.src = [0, 0, p.img.naturalWidth, p.img.naturalHeight]; p.cut = false;
+  if (LOCAL && !Q.has("nocut") && w.box && CUT.has(w.cls)) {
+    const m = await load(`cache/masks/${w.id}.png`), box = m && maskBox(m);
+    if (box) { p.mask = m; p.src = box; p.cut = true; }
+  }
+  p.ar = p.src[2] / p.src[3];
+  return true;
+}
+
+function drawPiece(ctx, p, r) {
+  const x = Math.round(r.x), y = Math.round(r.y), w = Math.max(1, Math.round(r.w)), h = Math.max(1, Math.round(r.h));
+  ctx.imageSmoothingQuality = "high";
+  if (!p.cut) return ctx.drawImage(p.img, ...p.src, x, y, w, h);
+  const c = canvas(w, h), g = c.getContext("2d", { willReadFrequently: true });
+  g.imageSmoothingQuality = "high";
+  g.drawImage(p.mask, ...p.src, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h);
+  for (let i = 0; i < d.data.length; i += 4) d.data[i + 3] = d.data[i];     // white in the mask is the object
+  g.putImageData(d, 0, 0);
+  g.globalCompositeOperation = "source-in";
+  g.drawImage(p.img, ...p.src, 0, 0, w, h);
+  ctx.drawImage(c, x, y);
+}
+
+// ---- where the pieces go ------------------------------------------------------
+// A layout takes the pieces (each has ar, its width over height, and wt, its weight)
+// and an area in pixels, and returns one rectangle per piece. Every rectangle keeps
+// the piece's own proportions and stays inside the area, so no work is cropped.
+// These two are placeholders. The real rule is Pete and Gwen's to write.
+function rng(seed) { let a = seed >>> 0 || 1; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const fit = (ar, R, gap) => {
+  const w0 = Math.max(1, R.w - gap), h0 = Math.max(1, R.h - gap), w = Math.min(w0, h0 * ar), h = w / ar;
+  return { x: R.x + (R.w - w) / 2, y: R.y + (R.h - h) / 2, w, h };
+};
+const LAYOUTS = {
+  // The area is split again and again, each piece getting room in proportion to its
+  // weight. Reads in time order, left to right and top to bottom. Nothing overlaps.
+  grid(ps, A) {
+    // Every way of splitting is tried (there are few with six pieces) and the one that
+    // leaves the smallest piece largest for its weight wins, then the most picture overall.
+    const gap = px(0.12);
+    const sum = idx => idx.reduce((s, i) => s + ps[i].wt, 0);
+    const better = (a, b) => !b || a.low > b.low * 1.001 || (a.low > b.low * 0.999 && a.area > b.area);
+    function split(idx, R) {
+      if (idx.length === 1) { const r = fit(ps[idx[0]].ar, R, gap); return { low: r.w * r.h / ps[idx[0]].wt, area: r.w * r.h, rects: [[idx[0], r]] }; }
+      const tot = sum(idx), wide = idx.length > 7; let best = null, acc = 0;
+      for (let k = 1; k < idx.length; k++) {
+        acc += ps[idx[k - 1]].wt;
+        if (wide && k !== idx.length >> 1) continue;          // too many to try them all
+        const a = idx.slice(0, k), b = idx.slice(k), fw = acc / tot;
+        for (const side of [true, false]) for (const mix of [0, 0.5, 1]) {
+          // the share by weight, the share that would make both halves the same height
+          // (or width), and halfway between
+          const along = j => side ? ps[j].ar : 1 / ps[j].ar, tally = g => g.reduce((s, j) => s + along(j), 0);
+          const f = fw + mix * (tally(a) / (tally(a) + tally(b)) - fw);
+          const A1 = side ? { x: R.x, y: R.y, w: R.w * f, h: R.h } : { x: R.x, y: R.y, w: R.w, h: R.h * f };
+          const B1 = side ? { x: R.x + R.w * f, y: R.y, w: R.w * (1 - f), h: R.h } : { x: R.x, y: R.y + R.h * f, w: R.w, h: R.h * (1 - f) };
+          const ra = split(a, A1), rb = split(b, B1);
+          const got = { low: Math.min(ra.low, rb.low), area: ra.area + rb.area, rects: ra.rects.concat(rb.rects) };
+          if (better(got, best)) best = got;
+        }
+      }
+      return best;
+    }
+    const out = [];
+    for (const [i, r] of split(ps.map((_, i) => i), A).rects) out[i] = r;
+    return out;
+  },
+  // Time runs left to right, weight sets size, height on the card is chance (fixed per card).
+  // Pieces overlap, so part of one work can sit behind another.
+  scatter(ps, A, seed) {
+    const rnd = rng(seed * 7919 + 13), tot = ps.reduce((s, p) => s + p.wt, 0), n = ps.length;
+    return ps.map((p, i) => {
+      let h = Math.sqrt(A.w * A.h * 1.1 * p.wt / tot / p.ar), w = h * p.ar;
+      const s = Math.min(1, A.h * 0.94 / h, A.w * 0.6 / w); h *= s; w *= s;
+      return { x: A.x + (n > 1 ? i / (n - 1) : 0.5) * (A.w - w), y: A.y + rnd() * (A.h - h), w, h };
+    });
+  },
+};
+
+// ---- type ---------------------------------------------------------------------
+const font = (style, size) => `${style ? style + " " : ""}${size}px ${FONT}`;
+function wrap(ctx, runs, maxW, size) {
+  const lines = [[]]; let x = 0;
+  for (const r of runs) for (const tok of String(r.t).split(/(\s+)/)) {
+    if (!tok) continue;
+    ctx.font = font(r.f, size);
+    const w = ctx.measureText(tok).width, space = /^\s+$/.test(tok);
+    if (space) { if (x > 0) { lines.at(-1).push({ t: " ", f: r.f, w: ctx.measureText(" ").width }); x += ctx.measureText(" ").width; } continue; }
+    if (x + w > maxW && x > 0) { lines.push([]); x = 0; }
+    lines.at(-1).push({ t: tok, f: r.f, w }); x += w;
+  }
+  return lines;
+}
+function drawLines(ctx, lines, x, y, size, lh, color = INK) {
+  ctx.fillStyle = color; ctx.textBaseline = "alphabetic";
+  for (const line of lines) { let cx = x; for (const s of line) { ctx.font = font(s.f, size); ctx.fillText(s.t, cx, y); cx += s.w; } y += lh; }
+  return y;
+}
+const clip = (s, n) => { s = String(s || ""); return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s; };
+const stop = s => /[.!?]$/.test(s) ? s : s + ".";
+const creditRuns = p => {
+  const w = p.work;
+  return [{ t: p.n ? `${p.n}  ` : "", f: "bold" }, { t: stop(w.artist || "Unknown artist"), f: "bold" }, { t: " " },
+    { t: clip(w.title, 90), f: "italic" }, { t: stop(w.date ? `, ${w.date}` : "") + " " }, { t: w.credit ? stop(w.credit) : "" }];
+};
+// Credits set in columns. Returns the height they need and a function that draws them.
+function creditBlock(ctx, ps, width, size, cols) {
+  const lh = size * 1.24, gapCol = px(0.14), gapEntry = size * 0.38;
+  cols = Math.max(1, Math.min(cols, ps.length));
+  const colW = (width - gapCol * (cols - 1)) / cols;
+  const entries = ps.map(p => wrap(ctx, creditRuns(p), colW, size));
+  const hOf = e => e.length * lh + gapEntry, total = entries.reduce((s, e) => s + hOf(e), 0);
+  const columns = [[]]; let acc = 0;
+  for (const e of entries) {
+    if (acc > 0 && acc + hOf(e) / 2 > total / cols && columns.length < cols) { columns.push([]); acc = 0; }
+    columns.at(-1).push(e); acc += hOf(e);
+  }
+  const height = Math.max(...columns.map(c => c.reduce((s, e) => s + hOf(e), 0))) - gapEntry;
+  const draw = (x, y) => columns.forEach((col, k) => { let cy = y + size; for (const e of col) cy = drawLines(ctx, e, x + k * (colW + gapCol), cy, size, lh) + gapEntry; });
+  return { height, draw };
+}
+
+// ---- the two sides ------------------------------------------------------------
+const columns = ps => PW < 5 ? 1 : ps.length > 10 ? 3 : 2;
+// The credit strip along the bottom of the front. Returns the room left above it.
+function frontFooter(ctx, ps, card, safe) {
+  const size = pt(TYPE), meta = size * 1.24, block = creditBlock(ctx, ps, safe.w, size, columns(ps));
+  const foot = block.height + meta + size * 0.9, top = safe.y + safe.h - foot;
+  block.draw(safe.x, top);
+  ctx.font = font("", size); ctx.fillStyle = SOFT; ctx.textBaseline = "alphabetic";
+  const base = safe.y + safe.h - size * 0.15;
+  ctx.fillText(`Works from the collection of ${PLACE}`, safe.x, base);
+  const right = `No. ${serial(card)}   ${dateOf(card)}`;
+  ctx.fillText(right, safe.x + safe.w - ctx.measureText(right).width, base);
+  return { x: safe.x, y: safe.y, w: safe.w, h: safe.h - foot - px(0.06) };
+}
+
+// The back of a collage card. Each snapshot as a small wire figure of the two people, and
+// under it the work that pose matched, whole, with its credit. Here is the pose, here is the work.
+const BONES = [[5, 6], [5, 7], [7, 9], [6, 8], [8, 10], [5, 11], [6, 12], [11, 12], [11, 13], [13, 15], [12, 14], [14, 16]];
+function drawWire(ctx, people, box) {
+  const seen = (f, i) => f[i * 3 + 2] >= 0.3, pts = [];
+  for (const f of people) for (let i = 0; i < 17; i++) if (seen(f, i)) pts.push([f[i * 3], f[i * 3 + 1]]);
+  if (!pts.length) return;
+  const x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0])), y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1]));
+  const head = 0.16 * (y1 - y0 || 1);
+  const k = Math.min(box.w / Math.max(x1 - x0 + 2 * head, 1), box.h / Math.max(y1 - y0 + 2 * head, 1));
+  const ox = box.x + (box.w - (x1 - x0) * k) / 2 - x0 * k, oy = box.y + (box.h - (y1 - y0) * k) / 2 - y0 * k;
+  ctx.lineCap = "round"; ctx.lineWidth = Math.max(2, pt(0.7));
+  people.forEach((f, n) => {
+    ctx.strokeStyle = ctx.fillStyle = n ? "#244ec4" : INK;
+    for (const [a, b] of BONES) {
+      if (!seen(f, a) || !seen(f, b)) continue;
+      ctx.beginPath(); ctx.moveTo(f[a * 3] * k + ox, f[a * 3 + 1] * k + oy); ctx.lineTo(f[b * 3] * k + ox, f[b * 3 + 1] * k + oy); ctx.stroke();
+    }
+    if (seen(f, 0)) { ctx.beginPath(); ctx.arc(f[0] * k + ox, f[1] * k + oy, head * k * 0.55, 0, Math.PI * 2); ctx.stroke(); }
+    for (const i of [9, 10]) if (seen(f, i)) { ctx.beginPath(); ctx.arc(f[i * 3] * k + ox, f[i * 3 + 1] * k + oy, pt(1.1), 0, Math.PI * 2); ctx.fill(); }
+  });
+}
+async function drawPoseBack(snaps, card, extra) {
+  const c = canvas(W, H), ctx = c.getContext("2d");
+  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H); ctx.imageSmoothingQuality = "high";
+  const m = px(SAFE), x = m, w = W - 2 * m, size = pt(Math.max(4.4, TYPE - 1)), lh = size * 1.2, big = pt(8.5);
+  ctx.textBaseline = "alphabetic"; ctx.fillStyle = INK; ctx.font = font("bold", big); ctx.fillText(RULE, x, m + big);
+  ctx.font = font("", size); ctx.fillStyle = SOFT;
+  const right = `No. ${serial(card)}   ${dateOf(card)}`;
+  ctx.fillText(right, x + w - ctx.measureText(right).width, m + big);
+  const foot = wrap(ctx, [{ t: `Works from the collection of ${PLACE}. ` + extra, f: "" }], w, size);
+  drawLines(ctx, foot, x, H - m - (foot.length - 1) * lh - size * 0.15, size, lh, SOFT);
+  const rows = snaps.filter(sn => sn.work), cols = Math.min(5, Math.max(1, rows.length)), nr = Math.ceil(rows.length / cols);
+  const top = m + big + lh * 0.9, bottom = H - m - foot.length * lh - lh * 0.5, gap = px(0.07);
+  const cw = (w - gap * (cols - 1)) / cols, ch = (bottom - top - gap * (nr - 1)) / nr;
+  const imgs = await Promise.all(rows.map(sn => load(LOCAL || !sn.work.img ? `cache/img/${sn.work.id}.jpg` : sn.work.img)));
+  let cramped = false;
+  rows.forEach((sn, i) => {
+    const cx = x + (i % cols) * (cw + gap), cy = top + Math.floor(i / cols) * (ch + gap);
+    const cap = wrap(ctx, creditRuns({ work: { ...sn.work, title: clip(sn.work.title, 54), credit: clip(sn.work.credit, 70) } }), cw, size);
+    const lines = Math.min(cap.length, 6); if (cap.length > 6) cramped = true;
+    const capH = lines * lh + size * 0.3, poseH = (ch - capH) * 0.34, artH = ch - capH - poseH - px(0.03);
+    drawWire(ctx, sn.people, { x: cx, y: cy, w: cw, h: poseH - px(0.02) });
+    const im = imgs[i];
+    if (im) {
+      const k = Math.min(cw / im.naturalWidth, artH / im.naturalHeight);
+      ctx.drawImage(im, cx, cy + poseH + (artH - im.naturalHeight * k), im.naturalWidth * k, im.naturalHeight * k);
+    }
+    drawLines(ctx, cap.slice(0, lines), cx, cy + poseH + artH + px(0.03) + size, size, lh);
+  });
+  return { c, overflow: cramped };
+}
+
+// A card whose front is one collage made by collage/render.py. The collage is shown
+// whole inside the safe area, or with ?bleed=1 it fills the card and the edge trims it.
+// The back shows every pose with the work it matched (drawPoseBack). A card made from one
+// pose and the fixed recipe has no snapshots, so its back is a plain list of credits.
+async function collageCard(card) {
+  let img = null;
+  if (card.collage.hosted) {                             // no server. Draw the same collage again here
+    const { renderCollage } = await import("./collage.js");
+    const out = await renderCollage(card.collage.snaps, card.collage.hosted);
+    if (out) { img = out.canvas; card.collage.credits = out.credits; }
+  } else img = await load(card.collage.url);
+  if (!img) { $("sheet").innerHTML = `<p id="empty">The collage did not load.${card.collage.hosted ? "" : " Is collage/serve.py running?"}</p>`; return; }
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  const ps = card.collage.credits.map(w => ({ work: w }));
+  const side = Q.has("credits") ? CREDITS : "back";
+  const bleed = side === "back" && Q.has("bleed") && Q.get("bleed") !== "0";
+  const c = canvas(W, H), ctx = c.getContext("2d");
+  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H); ctx.imageSmoothingQuality = "high";
+  const m = px(SAFE), safe = { x: m, y: m, w: W - 2 * m, h: H - 2 * m };
+  const area = bleed ? { x: 0, y: 0, w: W, h: H } : side === "front" ? frontFooter(ctx, ps, card, safe) : safe;
+  const k = bleed ? Math.max(area.w / iw, area.h / ih) : Math.min(area.w / iw, area.h / ih);
+  const w = iw * k, h = ih * k;
+  ctx.drawImage(img, area.x + (area.w - w) / 2, area.y + (area.h - h) / 2, w, h);
+  $("page").textContent = `@page { size: ${SHEET ? 2 * PW : PW}in ${SHEET ? 2 * PH : PH}in; margin: 0; }`;
+  if (SHEET) mountSheet(c, false); else mount(c, true);
+  let back = null;
+  if (side === "back") {
+    const snaps = card.collage.snaps, matched = new Set((snaps || []).filter(sn => sn.work).map(sn => sn.work.id));
+    const extra = card.collage.credits.filter(w => !matched.has(w.id)).map(w => `${stop(w.artist)} ${stop(clip(w.title, 60) + (w.date ? ", " + w.date : ""))}`).join(" ");
+    back = snaps && snaps.length ? await drawPoseBack(snaps, card, extra ? "Behind them. " + extra : "") : drawBack(ps, card);
+    if (SHEET) mountSheet(back.c, true); else mount(back.c, true); $("saveBack").hidden = false;
+  }
+  $("bar").hidden = false;
+  $("print").onclick = () => print();
+  $("saveFront").onclick = () => save(c, `postcard-${serial(card)}-front.png`);
+  $("saveBack").onclick = () => back && save(back.c, `postcard-${serial(card)}-back.png`);
+  $("notes").innerHTML = `
+    <h2>Sizing, collage card</h2>
+    <p>${SIZE} paper, ${PW} by ${PH} inches, ${W} by ${H} pixels at ${DPI} dpi. The collage prints ${(w / DPI).toFixed(2)} by ${(h / DPI).toFixed(2)} inches
+      at ${Math.round(iw / (w / DPI))} pixels to the inch${bleed ? ", trimmed by the card edge" : ", whole"}. ${ps.length} works credited on the ${side}.</p>
+    ${back && back.overflow ? `<p><b>Some credits on the back are cut short at this size.</b> Use smaller type (?type=).</p>` : ""}
+    ${SHEET ? `<p>Avery 3380 sheet, ${COPIES} ${COPIES === 1 ? "copy" : "copies"} starting at position ${SLOT}. Print at 100 percent, two sided, flip on the short edge.</p>` : ""}`;
+  window.postcard = { card, ps, front: { c }, back, W, H };
+}
+function drawFront(ps, card) {
+  const c = canvas(W, H), ctx = c.getContext("2d");
+  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
+  const m = px(SAFE), safe = { x: m, y: m, w: W - 2 * m, h: H - 2 * m };
+  let area = CREDITS === "front" ? frontFooter(ctx, ps, card, safe) : safe;
+  const ns = pt(Math.max(4.5, TYPE - 0.5));                 // the small numbers need a line under the lowest piece
+  area = { ...area, h: area.h - ns };
+  const rects = LAYOUTS[LAYOUT](ps, area, card.serial || 1);
+  const order = ps.map((p, i) => i);
+  if (LAYOUT === "scatter") order.sort((a, b) => ps[a].cut - ps[b].cut || a - b);      // objects sit on top of sheets
+  for (const i of order) drawPiece(ctx, ps[i], rects[i]);
+  // a small number beside each piece ties it to its credit
+  ctx.font = font("bold", ns); ctx.textBaseline = "alphabetic";
+  ps.forEach((p, i) => {
+    const r = rects[i], x = r.x, y = Math.min(r.y + r.h + ns, area.y + area.h + ns * 0.9);
+    if (LAYOUT === "scatter") { ctx.lineWidth = ns * 0.35; ctx.strokeStyle = PAPER; ctx.lineJoin = "round"; ctx.strokeText(p.n, x, y); }
+    ctx.fillStyle = INK; ctx.fillText(p.n, x, y);
+  });
+  return { c, rects, area };
+}
+
+function drawBack(ps, card) {
+  const c = canvas(W, H), ctx = c.getContext("2d");
+  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
+  const m = px(SAFE), x = m, w = W - 2 * m, big = pt(11), size = pt(ps.length > 10 ? TYPE : TYPE + 1), lh = size * 1.3;      // a collage credits about twenty works
+  let y = m + big;
+  ctx.font = font("bold", big); ctx.fillStyle = INK; ctx.textBaseline = "alphabetic"; ctx.fillText(RULE, x, y);
+  y += lh * 1.2; ctx.font = font("", size); ctx.fillStyle = SOFT;
+  ctx.fillText(`${PLACE}.  ${dateOf(card)}.  No. ${serial(card)}`, x, y);
+  y += lh * (ps.length > 10 ? 2.0 : 2.6); ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, pt(0.5));
+  const half = (w - px(0.5)) / 2;
+  for (const lx of [x, x + half + px(0.5)]) { ctx.beginPath(); ctx.moveTo(lx, y); ctx.lineTo(lx + half, y); ctx.stroke(); }
+  ctx.fillText("and", x + half + px(0.25) - ctx.measureText("and").width / 2, y);
+  y += lh * 1.6;
+  const block = creditBlock(ctx, ps, w, size, columns(ps));
+  block.draw(x, y);
+  ctx.font = font("", size); ctx.fillStyle = SOFT;
+  ctx.fillText(`Works from the collection of ${PLACE}`, x, H - m - size * 0.15);
+  return { c, overflow: y + block.height > H - m - lh * 1.5 };
+}
+
+const serial = card => String(card.serial ?? 0).padStart(4, "0");
+const dateOf = card => new Date(card.made || Date.now()).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
+
+function mount(c, guide, into = $("sheet")) {
+  const side = Object.assign(document.createElement("section"), { className: "side" });
+  side.style.width = PW + "in"; side.style.height = PH + "in";
+  side.append(c);
+  if (guide && Q.get("guides") !== "0") {
+    const g = Object.assign(document.createElement("div"), { className: "guide" });
+    g.style.inset = SAFE + "in"; side.append(g);
+  }
+  into.append(side);
+  return side;
+}
+// One letter sheet of four perforated cards, two across and two down. On the back the
+// columns swap, so each back lands behind its own front when the sheet is turned over
+// like the page of a book (duplex set to flip on the short edge for a landscape card).
+function mountSheet(c, isBack) {
+  const page = Object.assign(document.createElement("section"), { className: "page" });
+  page.style.width = 2 * PW + "in"; page.style.height = 2 * PH + "in";
+  for (let k = 0; k < 4; k++) {
+    const col = k % 2, row = k >> 1, used = k >= SLOT - 1 && k < SLOT - 1 + COPIES;
+    const x = (isBack ? 1 - col : col) * PW, y = row * PH;
+    let cell;
+    if (used) { const copy = canvas(c.width, c.height); copy.getContext("2d").drawImage(c, 0, 0); cell = mount(copy, true, page); }
+    else { cell = Object.assign(document.createElement("div"), { className: "side" }); cell.style.width = PW + "in"; cell.style.height = PH + "in"; page.append(cell); }
+    cell.style.left = x + "in"; cell.style.top = y + "in";
+    cell.append(Object.assign(document.createElement("div"), { className: "perf" }));
+  }
+  $("sheet").append(page);
+}
+function save(c, name) {
+  try { c.toBlob(b => { const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(b), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, "image/png"); }
+  catch { $("msg").textContent = "Could not save. Open with ?local=1 so the artwork loads from this machine, or use Print."; }
+}
+
+async function main() {
+  let card = null;
+  if (Q.has("demo")) card = await demoCard();
+  else { try { card = JSON.parse(localStorage.getItem("gesture.card")); } catch {} }
+  if (card && card.collage) return collageCard(card);
+  if (!card || !card.rows || !card.rows.length) {
+    $("sheet").innerHTML = `<p id="empty">No encounter saved yet. Press C in the app after two people have met, or open postcard.html?demo=1 for a sample.</p>`;
+    return;
+  }
+  let ps = pieces(card);
+  const ok = await Promise.all(ps.map(prepare));
+  const lost = ps.filter((p, i) => !ok[i]);
+  ps = ps.filter((p, i) => ok[i]); ps.forEach((p, i) => p.n = i + 1);
+  if (!ps.length) { $("sheet").innerHTML = `<p id="empty">None of the artwork images loaded.</p>`; return; }
+
+  $("page").textContent = `@page { size: ${SHEET ? 2 * PW : PW}in ${SHEET ? 2 * PH : PH}in; margin: 0; }`;
+  const front = drawFront(ps, card);
+  if (SHEET) mountSheet(front.c, false); else mount(front.c, true);
+  let back = null;
+  if (CREDITS === "back") { back = drawBack(ps, card); if (SHEET) mountSheet(back.c, true); else mount(back.c, true); $("saveBack").hidden = false; }
+  $("bar").hidden = false;
+  $("print").onclick = () => print();
+  $("saveFront").onclick = () => save(front.c, `postcard-${serial(card)}-front.png`);
+  $("saveBack").onclick = () => back && save(back.c, `postcard-${serial(card)}-back.png`);
+
+  const inches = v => (v / DPI).toFixed(2);
+  $("notes").innerHTML = `
+    <h2>Sizing${card.demo ? " (sample data)" : ""}</h2>
+    ${SHEET ? `<p>Avery 3380 sheet, ${2 * PW} by ${2 * PH} inches, four cards. ${COPIES} ${COPIES === 1 ? "copy" : "copies"} starting at position ${SLOT}. Print at 100 percent with no scaling${back ? ", two sided, flip on the short edge" : ""}.</p>` : ""}
+    <p>${SIZE} paper, ${PW} by ${PH} inches, ${W} by ${H} pixels at ${DPI} dpi. ${SAFE} inches kept clear on every edge (the dashed line, which does not print).
+      Collage area ${inches(front.area.w)} by ${inches(front.area.h)} inches. Layout <b>${LAYOUT}</b>, credits on the <b>${CREDITS}</b>, credit type ${TYPE} pt.</p>
+    <table>
+      <tr><th>No.</th><th>Work</th><th>Held</th><th>Printed</th><th>Detail</th><th>Shown</th></tr>
+      ${ps.map((p, i) => { const r = front.rects[i]; return `<tr><td>${p.n}</td><td>${p.work.id} <i>${esc(clip(p.work.title, 44))}</i></td>
+        <td>${(p.hold / 1000).toFixed(1)} s</td><td>${inches(r.w)} by ${inches(r.h)} in</td>
+        <td>${Math.round(p.src[2] / (r.w / DPI))} ppi</td><td>${p.cut ? "object, background removed" : "whole image"}</td></tr>`; }).join("")}
+    </table>
+    <p>Detail is how many pixels of the source image land on each printed inch. Under about 200 starts to look soft on a photo printer.</p>
+    ${lost.length ? `<p>Left off because the image did not load, ${lost.map(p => p.work.id).join(", ")}.</p>` : ""}
+    ${back && back.overflow ? `<p><b>The credits run off the back at this size.</b> Use fewer works (?max=) or smaller type (?type=).</p>` : ""}
+    ${!LOCAL ? `<p>Open with ?local=1 on the build machine to get cutouts and to be able to save a PNG.</p>` : ""}
+    <p>The layout and the look are placeholders. Sizes, margins, credits and the print path are what this page settles.</p>`;
+  window.postcard = { card, ps, front, back, W, H };
+}
+main();
+</script>
+</body>
+</html>
