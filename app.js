@@ -7,7 +7,7 @@
 //   ?sim=merge                        same, but one figure vanishes mid hug the way a real detector loses it
 //   ?mode=pose | meaning | both       literal matching, Claude's tags, or side by side
 //   ?collage=1                        ten snapshots of two people, then one collage of what they matched (needs collage/serve.py)
-//   ?snaps=10&every=0.5               how many snapshots and how far apart in seconds
+//   ?snaps=5&every=2                  how many snapshots and how far apart in seconds. The default is ten seconds in all
 //   ?pd=1                             with collage, match only public domain works, so every piece can be cut
 //   ?layout=spiral                    with collage, the rule for where pieces go. spiral (default), fill or diagonal. Key L or the button cycles it
 //   ?ground=martin                    with collage, what the pieces sit on. martin (default), plain, rothko, moon, or palette (the matched works pick the painting). Key K
@@ -477,7 +477,7 @@ function endEncounter() {
 // collage/serve.py assembles those works into one still picture, which stays on the wall
 // until the two step away.
 const collageEl = $("collage"), collageImg = collageEl.querySelector("img"), collageCanvas = collageEl.querySelector("canvas"), pickedEl = $("picked");
-const SNAPS = +Q.get("snaps") || 10, EVERY = (+Q.get("every") || 0.5) * 1000;
+const SNAPS = +Q.get("snaps") || 5, EVERY = (+Q.get("every") || 2) * 1000;      // five snapshots, two seconds apart. Ten seconds, as the rule says
 // A few titles are kept off a souvenir. ?pd=1 matches only works old enough to be cut up (data/pd.json).
 // Without it the whole collection is matched and every matched work is cut. ?cut=pd matches everything but cuts only the public domain works.
 const SCREEN = /\b(defective|crippled?|insane|idiots?|lynch\w*|slaves?|corpses?|execution|hanged|morgue|wounded|dead|death)\b/i;
@@ -541,22 +541,22 @@ function updateCollage(people, now) {
   if (C.phase === "wait") {
     if (!C.ready) C.ready = now;
     C.hint = "Hold on.";
-    if (now - C.ready > 700 && state.hits.length) { C.phase = "rec"; C.snaps = []; C.next = now; pickedEl.replaceChildren(); $("clear").disabled = false; }
+    if (now - C.ready > 700 && state.hits.length) { C.phase = "rec"; C.snaps = []; C.t0 = now; C.next = now + EVERY; pickedEl.replaceChildren(); $("clear").disabled = false; }
     return;
   }
+  C.hint = `Connect. ${Math.max(1, Math.ceil((C.t0 + SNAPS * EVERY - now) / 1000))}`;
   if (now < C.next) return;
   C.next = Math.max(C.next + EVERY, now + EVERY / 2);
   const used = new Set(C.snaps.map(sn => sn.work && sn.work.id));
   const hit = state.hits.find(h => !used.has(h.work.id)) || state.hits[0];
   const w = hit && hit.work;
-  C.snaps.push({ people: collagePose(people), work: w ? { id: w.id, title: w.title, artist: w.artist, date: w.date, credit: w.credit, img: w.img } : null });
+  C.snaps.push({ t: Math.round(now - C.t0), people: collagePose(people), work: w ? { id: w.id, title: w.title, artist: w.artist, date: w.date, credit: w.credit, img: w.img } : null });
   if (w) {
     const im = new Image(); im.alt = w.title; im.src = opt.local ? `cache/img/${w.id}.jpg` : w.img;
     pickedEl.append(im);
   }
-  const left = SNAPS - C.snaps.length;
-  C.hint = left > 0 ? `Connect. ${Math.ceil(left * EVERY / 1000)}` : "Assembling.";
-  if (left > 0) return;
+  if (C.snaps.length < SNAPS) return;
+  C.hint = "Assembling.";
   C.phase = "make";
   const snaps = C.snaps;
   askCollage(snaps).then(async got => {
