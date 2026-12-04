@@ -154,7 +154,7 @@ function showWork(m) {
   im.src = m.src;
 }
 function showCollage(m) {
-  const url = m.blob ? URL.createObjectURL(m.blob) : m.url;
+  const url = m.blob ? URL.createObjectURL(m.blob) : (m.url || m.src);
   const im = new Image();
   im.onload = () => {
     if (blobUrl) URL.revokeObjectURL(blobUrl);
@@ -165,20 +165,32 @@ function showCollage(m) {
   im.src = url;
 }
 
+// What the page with the camera says reaches this window two ways, a channel and a note in the browser's own storage,
+// because some browsers do not pass the channel between windows. The same news by both ways is taken once.
+let lastNews = "", lastAt = 0;
+function take(m) {
+  if (!m || !m.type) return;
+  if (m.type === "work" || m.type === "collage" || m.type === "idle" || m.type === "clear") {
+    const key = `${m.type}:${(m.work && m.work.id) || ""}`, now = Date.now();
+    if (key === lastNews && now - lastAt < 2500) return;
+    lastNews = key; lastAt = now;
+  }
+  if (!heard && m.type !== "hello") { heard = true; $("help").style.opacity = 0; }
+  if (m.type === "work") showWork(m);
+  else if (m.type === "collage") showCollage(m);
+  else if (m.type === "pose") { pose = m; if (shown && shown.id === m.id) drawOver(); }
+  else if (m.type === "progress") $("bar").style.width = `${Math.max(0, Math.min(1, m.f)) * 100}%`;
+  else if (m.type === "clear") { hideCollage(); $("bar").style.width = "0"; }
+  else if (m.type === "idle") { hideArt(); hideCollage(); $("bar").style.width = "0"; idle(true); }
+}
 const bus = "BroadcastChannel" in window ? new BroadcastChannel("gesture") : null;
-if (bus) {
-  bus.onmessage = e => {
-    const m = e.data || {};
-    if (!heard && m.type && m.type !== "hello") { heard = true; $("help").style.opacity = 0; }
-    if (m.type === "work") showWork(m);
-    else if (m.type === "collage") showCollage(m);
-    else if (m.type === "pose") { pose = m; if (shown && shown.id === m.id) drawOver(); }
-    else if (m.type === "progress") $("bar").style.width = `${Math.max(0, Math.min(1, m.f)) * 100}%`;
-    else if (m.type === "clear") { hideCollage(); $("bar").style.width = "0"; }
-    else if (m.type === "idle") { hideArt(); hideCollage(); $("bar").style.width = "0"; idle(true); }
-  };
-  bus.postMessage({ type: "hello" });                         // ask the app what is on the wall right now
-} else $("help").textContent = "This browser cannot link the two windows. Use Chrome.";
+if (bus) { bus.onmessage = e => take(e.data || {}); bus.postMessage({ type: "hello" }); }      // ask the app what is on the wall right now
+addEventListener("storage", e => { if (e.key === "gesture.wall" && e.newValue) { try { take(JSON.parse(e.newValue)); } catch { /* not ours */ } } });
+try {
+  const was = JSON.parse(localStorage.getItem("gesture.wall") || "null");
+  if (was && Date.now() - was.at < 60000) take(was);          // what was on the wall a moment ago, so this window does not open black
+  localStorage.setItem("gesture.hello", String(Date.now()));  // and ask again by the second way
+} catch { /* a private window */ }
 idle(true);
 if (Q.get("pose") === "0") document.body.classList.add("nopose");
 applyView();

@@ -2,10 +2,10 @@
 // caught comes from engine.js, the poster from collage.js, the back of the card from
 // card.js and the wording from piece.js. With ?install=1 the same page runs the
 // installation and tells the projector view what to show.
-import { TITLE, SNAPS, COUNT, stampOf } from "./piece.js?v=1796403209";
-import { Engine, loadCollection, focusOf } from "./engine.js?v=1796403209";
-import { drawCardBack, drawWire } from "./card.js?v=1796403209";
-import { explain, drawDotted } from "./why.js?v=1796403209";
+import { TITLE, SNAPS, COUNT, stampOf } from "./piece.js?v=1796403826";
+import { Engine, loadCollection, focusOf } from "./engine.js?v=1796403826";
+import { drawCardBack, drawWire } from "./card.js?v=1796403826";
+import { explain, drawDotted } from "./why.js?v=1796403826";
 
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
 const ON_THIS_MACHINE = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
@@ -39,10 +39,18 @@ const land = id => { const el = $(id); if (el) requestAnimationFrame(() => el.fo
 // ---- the other windows (the installation only) ----------------------------------------
 // projector.html shows the art and postcard.html prints the card. Neither has a camera,
 // so this page tells them what is happening.
-const bus = INSTALL && "BroadcastChannel" in window ? new BroadcastChannel("gesture") : null;
+// Every copy of the page says so, whatever its address, so a display window opened beside it always has a picture.
+// Two ways at once, because some browsers do not pass one of them between windows. A channel, and a note left in
+// the browser's own storage that the other window is told about.
+const bus = "BroadcastChannel" in window ? new BroadcastChannel("gesture") : null;
 const wall = { work: null, collage: null };
-const tell = msg => { try { if (bus) bus.postMessage(msg); } catch { /* a closed window is not a problem */ } };
-if (bus) bus.onmessage = e => { if ((e.data || {}).type === "hello") tell(wall.collage || wall.work || { type: "idle" }); };
+const tell = msg => {
+  try { if (bus) bus.postMessage(msg); } catch { /* a closed window is not a problem */ }
+  try { if (!msg.blob && msg.type !== "progress" && msg.type !== "pose") localStorage.setItem("gesture.wall", JSON.stringify({ ...msg, at: Date.now() })); } catch { /* private window */ }
+};
+const answer = () => tell(wall.collage || wall.work || { type: "idle" });
+if (bus) bus.onmessage = e => { if ((e.data || {}).type === "hello") answer(); };
+addEventListener("storage", e => { if (e.key === "gesture.hello") answer(); });
 
 // ---- in front of the camera ------------------------------------------------------------
 const video = document.querySelector("#cam video"), bones = $("bones"), wallImgs = [...document.querySelectorAll("#wall img")];
@@ -155,7 +163,7 @@ async function makeCard(snaps) {
 // people is how many stood there (1 or 2). The poster is the torn poster with each sheet slid so its subject shows (layout "pose" in collage.js).
 async function showCard(snaps, serial, made, still = () => true, shared = false, { people = 2 } = {}) {
   const rules = { layout: "pose", cutall: true, stamp: stampOf(serial, made), local: LOCAL };
-  const { renderCollage } = await import("./collage.js?v=1796403209");
+  const { renderCollage } = await import("./collage.js?v=1796403826");
   const out = await renderCollage(snaps, rules);
   if (!out) return false;
   if (!still()) return;                                     // they started over while it was being made
@@ -186,8 +194,10 @@ async function showCard(snaps, serial, made, still = () => true, shared = false,
   out.canvas.addEventListener("click", e => pick(at(e)));
   screen("result"); land("cardH");
   announce(shared ? `A card someone shared with you. It is torn from ${names.length} works. The numbered works show each one with the pose drawn over it.` : `Your poster is ready. It is torn from ${names.length} works. The numbered works show each one with the pose drawn over it.`);
-  if (INSTALL && !shared) {
+  if (!shared) {
     out.canvas.toBlob(b => { if (b && card && card.snaps === snaps) { wall.collage = { type: "collage", blob: b }; tell(wall.collage); tell({ type: "card", serial }); } }, "image/jpeg", 0.9);
+    // the same poster as an address, for a display window the channel does not reach
+    try { const small = document.createElement("canvas"); small.width = 1200; small.height = Math.round(1200 * out.canvas.height / out.canvas.width); small.getContext("2d").drawImage(out.canvas, 0, 0, small.width, small.height); localStorage.setItem("gesture.wall", JSON.stringify({ type: "collage", src: small.toDataURL("image/jpeg", 0.82), at: Date.now() })); } catch { /* too large for this browser's storage, or a private window */ }
   }
   if (Q.has("autoprint") && !shared) printNow();
 }
@@ -302,7 +312,7 @@ $("saveBtn").addEventListener("click", () => {
 });
 $("printBtn").addEventListener("click", () => window.open(`postcard.html${LOCAL ? "?local=1" : ""}`, "gesture-card"));
 $("againBtn").addEventListener("click", again);
-$("projBtn").hidden = !INSTALL;
+$("projBtn").hidden = false;      // any copy of the page can feed a display window
 $("projBtn").addEventListener("click", () => window.open("projector.html", "gesture-projector", "popup,width=1280,height=720"));
 async function again() {
   card = null;

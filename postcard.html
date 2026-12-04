@@ -91,7 +91,7 @@ body { margin: 0; background: #f8f8f6; color: #111; font: 15px/1.45 "Helvetica N
 <div id="sheet"></div>
 <aside id="notes"></aside>
 <script type="module">
-import { RULE_PEOPLE as RULE } from "./piece.js?v=1796403209";
+import { RULE_PEOPLE as RULE } from "./piece.js?v=1796403826";
 const Q = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -311,7 +311,7 @@ function frontFooter(ctx, ps, card, safe) {
 // The card back is drawn by card.js, the same code the web page uses.
 // mark says which copy of a set this is, 1/2 or 2/2 for two people and 1/1 for one, the way an edition of prints is numbered.
 async function drawPoseBack(snaps, card, extra, mark = "") {
-  const { drawCardBack } = await import("./card.js?v=1796403209");
+  const { drawCardBack } = await import("./card.js?v=1796403826");
   return drawCardBack(snaps, { W, H, safe: px(SAFE), paper: PAPER, place: PLACE, rule: RULE, tag: `No. ${serial(card)}${mark ? ` \u00b7 ${mark}` : ""}   ${dateOf(card)}`, local: LOCAL, extra });
 }
 
@@ -323,7 +323,7 @@ async function drawPoseBack(snaps, card, extra, mark = "") {
 async function collageCard(card, collect = false) {
   let img = null, stamp = null;
   if (card.collage.hosted) {                             // no server. Draw the same collage again here, and stamp each copy afterwards
-    const { renderCollage, stampOn } = await import("./collage.js?v=1796403209");
+    const { renderCollage, stampOn } = await import("./collage.js?v=1796403826");
     const out = await renderCollage(card.collage.snaps, { ...card.collage.hosted, print: true, stamp: false });
     if (out) { img = out.canvas; card.collage.credits = out.credits; stamp = (cv, mark) => stampOn(cv, `${card.collage.hosted.stamp || ""}${mark ? `  ${mark}` : ""}`.trim()); }
   } else img = await load(card.collage.url);
