@@ -197,13 +197,14 @@ function clock() {
 }
 
 // ---- the demo -----------------------------------------------------------------------------
-// The piece's own page in a frame, with two stand in figures (?sim=1) starting by themselves
+// The piece's own page in a frame, open on a finished card (SAMPLE), so the slide is about pressing
+// the collage and flipping it. It is the real page, made ready while the first slides are shown.
+// A button runs the ten seconds instead, with two stand in figures (?sim=1) starting by themselves
 // (&auto=1). The frame is laid out as a 1280 wide window and scaled to fit, so the piece shows
-// its full layout on any projector. It is loaded on arriving here, so the ten seconds start
-// when the presenter gets to this slide and not before.
+// its full layout on any projector.
 const live = $("live"), rec = $("rec"), screen = $("screen");
 const FRAME_W = 1280;
-let runs = 0, watching = 0, started = false, filmed = false;
+let runs = 0, watching = 0, started = false, filmed = false, making = false;
 
 function fit() {
   const w = screen.clientWidth, h = screen.clientHeight; if (!w || !h) return;
@@ -212,22 +213,28 @@ function fit() {
 }
 new ResizeObserver(fit).observe(screen);
 
-function run() {
-  showFilm(false);
-  live.src = pieceAt(`sim=1&auto=1${runs ? `&run=${runs}` : ""}`); runs++;          // a new address each time, so it starts over and does not just scroll to a card
-  setCard(null);
-}
+// Each has a new address each time, so the page starts over and does not just scroll to a card
+function load(query, hash) { started = true; showFilm(false); live.src = pieceAt(`${query}run=${runs++}`, hash); setCard(null); $("againBtn").textContent = making ? "Back to the finished card" : "Run the ten seconds"; }
+function run() { making = true; load("sim=1&auto=1&"); }
+function finished() { making = false; load("", `#c=${SAMPLE}`); }
+// The piece puts the keyboard on its card when the card is ready. While another slide is showing, the deck takes it back
+function keep() { if (slides[at].id !== "demo" && document.activeElement === live) { live.blur(); window.focus(); } }
+addEventListener("blur", () => setTimeout(keep));
 live.addEventListener("load", () => {
   // Same site, so the deck can hear keys pressed inside the frame. A clicker's page keys still
   // move the deck, and Escape hands the keyboard back.
   try {
+    // On a slide, the line about a shared card and the projector button are only in the way
+    live.contentDocument.head.append(Object.assign(live.contentDocument.createElement("style"), { textContent: "#sharedNote, #projBtn { display: none !important; }" }));
     live.contentWindow.addEventListener("keydown", e => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // Out of sight, every key is the deck's
+      if (slides[at].id !== "demo") { e.preventDefault(); e.stopImmediatePropagation(); keep(); dispatchEvent(new KeyboardEvent("keydown", { key: e.key, shiftKey: e.shiftKey })); return; }
       // A click on the demo puts the keyboard inside the frame. The arrow and page keys still belong to the deck, so
       // they are taken here before the piece sees them, and the keyboard is handed back to the deck as it moves on.
       const fwd = e.key === "PageDown" || e.key === "ArrowRight" || e.key === "ArrowDown", bwd = e.key === "PageUp" || e.key === "ArrowLeft" || e.key === "ArrowUp";
       if (fwd || bwd) { e.preventDefault(); e.stopImmediatePropagation(); try { live.blur(); window.focus(); } catch { /* nothing to hand back */ } if (fwd) next(); else back(); }
-      else if (e.key === "Escape") { $("againBtn").focus({ preventScroll: true }); }
+      else if (e.key === "Escape") { screen.focus({ preventScroll: true }); }
     }, true);
   } catch { /* another site. The frame keeps its own keys */ }
 });
@@ -247,7 +254,8 @@ function watch() {
 }
 function demoOn() {
   fit();
-  if (!started) { started = true; run(); }
+  let failed = false; try { failed = !!live.contentDocument.getElementById("oops"); } catch { /* not ours to read */ }
+  if (!started || failed) finished();                           // not made ready yet, or the works did not load the first time
   clearInterval(watching); watching = setInterval(watch, 500);
 }
 function demoOff() { clearInterval(watching); if (!rec.paused) rec.pause(); }
@@ -257,8 +265,8 @@ function showFilm(on) {
   if (on) { live.src = "about:blank"; rec.currentTime = 0; rec.play().catch(() => {}); } else rec.pause();
   if (!$("recBtn").disabled) $("recBtn").textContent = on ? "Back to the live demo" : "Play the recording";
 }
-$("againBtn").addEventListener("click", run);
-$("recBtn").addEventListener("click", () => { if (filmed) run(); else showFilm(true); });
+$("againBtn").addEventListener("click", () => { if (making) finished(); else run(); });
+$("recBtn").addEventListener("click", () => { if (filmed) finished(); else showFilm(true); });
 $("camLink").href = pieceAt();
 setCard(null);
 // The recording is offered only if the file is really there.
@@ -266,9 +274,9 @@ fetch(RECORDING, { method: "HEAD" }).then(r => {
   if (!r.ok || !/video|octet/.test(r.headers.get("content-type") || "")) return;
   rec.src = RECORDING; $("recBtn").disabled = false; $("recBtn").textContent = "Play the recording";
 }).catch(() => {});
-// On the public site, fetch the collection files while the first slides are being presented,
-// so the demo finds them already in the browser's cache and starts without a wait.
-if (!ON_THIS_MACHINE) setTimeout(() => { for (const f of ["index.json", "shapes.json", "shapes.bin", "claude.json", "pd.json"]) fetch(`data/${f}`).then(r => r.arrayBuffer()).catch(() => {}); }, 1500);
+// The finished card is made ready while the first slides are being presented, out of sight, so it is there on
+// arriving. This also leaves the collection files in the browser's cache for the ten seconds.
+setTimeout(() => { if (!started) { fit(); finished(); } }, 1500);
 
 go(fromHash(), { quiet: true });
 // ?step=3 opens a stepped slide at that step, for a link or a screenshot.

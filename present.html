@@ -390,12 +390,12 @@ section > .corner { z-index: 2; }
   </ol>
 </section>
 <section id="demo" class="dark" aria-label="The live demo">
-  <div id="screen">
-    <iframe id="live" title="The piece, running with two stand in figures and no camera"></iframe>
+  <div id="screen" tabindex="-1">
+    <iframe id="live" title="The piece, open on a finished card that can be pressed and flipped"></iframe>
     <video id="rec" controls playsinline hidden></video>
   </div>
   <nav class="bar" aria-label="The demo">
-    <button type="button" id="againBtn" tabindex="-1">Run it again</button>
+    <button type="button" id="againBtn">Run the ten seconds</button>
     <a id="camLink" target="_blank" rel="noopener">Open with a real camera</a>
     <button type="button" id="recBtn" disabled>No recording yet</button>
     <a id="cardLink" target="_blank" rel="noopener">Open a shared card</a>
@@ -480,6 +480,6 @@ section > .corner { z-index: 2; }
   addEventListener("load", function () { setTimeout(function () { film.preload = "auto"; }, 8000); });
 })();
 </script>
-<script>window.__v="1796403826";fetch("version.json?t="+Date.now()).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.__v&&!sessionStorage.getItem("v"+j.v)){sessionStorage.setItem("v"+j.v,1);var u=new URL(location.href);u.searchParams.set("v",j.v);location.replace(u)}}).catch(function(){})</script><script type="module" src="present.js?v=1796403826"></script>
+<script>window.__v="1796403826";fetch("version.json?t="+Date.now()).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.__v&&!sessionStorage.getItem("v"+j.v)){sessionStorage.setItem("v"+j.v,1);var u=new URL(location.href);u.searchParams.set("v",j.v);location.replace(u)}}).catch(function(){})</script><script type="module" src="present.js?v=1796403827"></script>
 </body>
 </html>
