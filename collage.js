@@ -10,6 +10,8 @@
 
 export const W = 2400, H = 1600;
 export const LAYOUTS = ["torn", "spiral", "fill", "diagonal"];
+// The card's poster is "pose", the torn posters composed, with each sheet slid so its subject shows.
+// "torn" is the tear as it was first written. The rest are the lab's older layouts.
 const PHI = (1 + Math.sqrt(5)) / 2, SHARDS = 256;
 const COBALT = "rgb(36,78,196)";
 
@@ -187,7 +189,7 @@ function inkOf(cv) {
     const l = []; for (let i = 0; i < p.length; i += 4) { const y = (0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]) / 255; l.push(y); m += y; }
     m /= l.length; for (const y of l) v += (y - m) ** 2;
     const sd = Math.sqrt(v / l.length);
-    return { ink: (1 - m) + 2 * sd, blank: m > 0.8 && sd < 0.15 };
+    return { ink: (1 - m) + 2 * sd, blank: (m > 0.8 && sd < 0.15) || (m > 0.72 && sd < 0.24) };      // a pale drawing, or a book page of type on white
   } catch { return { ink: 0.5, blank: false }; }
 }
 // Where the two people stand on the card, from the last pose, so the tears open on them.
@@ -209,82 +211,159 @@ function centers(people) {
   const k = Math.min(0.86 * H / Math.max(y1 - y0, 1), 0.8 * W / Math.max(x1 - x0, 1));
   return bodies.map(b => [W / 2 + k * (b.c[0] - (x0 + x1) / 2), H * 0.57 + k * (b.c[1] - (y0 + y1) / 2)]);
 }
-function layTorn(ctx, ps, r, people) {
-  // four places on the thirds. The largest tear opens nearest the first person, the next nearest the second
+// Where the tears open. Four places on the thirds. The largest tear opens nearest the first person, the next nearest the second.
+function tearPlaces(people) {
   let pts = [[1 / 3, 1 / 3], [2 / 3, 1 / 3], [1 / 3, 2 / 3], [2 / 3, 2 / 3]].map(q => [q[0] * W, q[1] * H]);
   const first = [];
   for (const c of centers(people)) {
     const k = pts.reduce((a, q, i) => Math.hypot(q[0] - c[0], q[1] - c[1]) < Math.hypot(pts[a][0] - c[0], pts[a][1] - c[1]) ? i : a, 0);
     first.push(pts[k]); pts = pts.filter((_, i) => i !== k);
   }
-  pts = first.concat(pts);
-  const sizes = [460 * 2.56, 460 * 1.6, 460 * 1.6, 460 * 1.6];
+  return first.concat(pts);
+}
+const TEARS = [460 * 2.56, 460 * 1.6, 460 * 1.6, 460 * 1.6];
+// The tears in one sheet, at half size. hole is where the sheet is torn away, core is the white inside of the paper along the tear.
+function tearSheet(r, d, top, pts, sizes = TEARS) {
+  const rough = fbm(r);
+  let hole = new Uint8Array(MW * MH);
+  for (let t = 0; t < 4; t++) {
+    const rad = 0.62 * sizes[t] * (0.45 + 0.55 * d / top);
+    const cx = (pts[t][0] + between(r, -0.22, 0.22) * rad) / 2, cy = (pts[t][1] + between(r, -0.22, 0.22) * rad) / 2;
+    const a = 0.45 * normal(r) + (r() < 0.7 ? Math.PI / 2 : 0), ca = Math.cos(a), sa = Math.sin(a);     // mostly up and down, the way a poster is pulled
+    const long = rad * between(r, 1.25, 1.7) / 2, short = rad * between(r, 0.7, 0.9) / 2;
+    const reach = Math.ceil(long * 1.9), xa = Math.max(0, Math.floor(cx - reach)), xb = Math.min(MW, Math.ceil(cx + reach)), ya = Math.max(0, Math.floor(cy - reach)), yb = Math.min(MH, Math.ceil(cy + reach));
+    for (let y = ya; y < yb; y++) for (let x = xa, i = y * MW + xa; x < xb; x++, i++) {
+      const dx = x - cx, dy = y - cy, u = (dx * ca + dy * sa) / long, v = (dy * ca - dx * sa) / short;
+      if (Math.sqrt(u * u + v * v) + 0.2 * rough[i] < 1) hole[i] = 1;
+    }
+  }
+  for (const on of [false, false, true, true, true, true, false, false]) hole = grow(hole, on);      // open, then close
+  // how far each kept pixel is from the tear, two sweeps
+  const far = new Float32Array(MW * MH).fill(1e4);
+  for (let i = 0; i < far.length; i++) if (hole[i]) far[i] = 0;
+  for (let y = 0; y < MH; y++) for (let x = 0, i = y * MW; x < MW; x++, i++) {
+    if (x > 0 && far[i - 1] + 1 < far[i]) far[i] = far[i - 1] + 1;
+    if (y > 0) { if (far[i - MW] + 1 < far[i]) far[i] = far[i - MW] + 1; if (x > 0 && far[i - MW - 1] + 1.41 < far[i]) far[i] = far[i - MW - 1] + 1.41; if (x < MW - 1 && far[i - MW + 1] + 1.41 < far[i]) far[i] = far[i - MW + 1] + 1.41; }
+  }
+  for (let y = MH - 1; y >= 0; y--) for (let x = MW - 1, i = y * MW + x; x >= 0; x--, i--) {
+    if (x < MW - 1 && far[i + 1] + 1 < far[i]) far[i] = far[i + 1] + 1;
+    if (y < MH - 1) { if (far[i + MW] + 1 < far[i]) far[i] = far[i + MW] + 1; if (x < MW - 1 && far[i + MW + 1] + 1.41 < far[i]) far[i] = far[i + MW + 1] + 1.41; if (x > 0 && far[i + MW - 1] + 1.41 < far[i]) far[i] = far[i + MW - 1] + 1.41; }
+  }
+  // the white core. A thin band that comes and goes, and a wider lip on the side the paper was pulled toward
+  const thin = fbm(r, [30, 80, 200]), lip = fbm(r, [18, 50]);
+  const pull = between(r, 0, 2 * Math.PI), by = between(r, 12, 26) / 2, sx = Math.round(by * Math.cos(pull)), sy = Math.round(by * Math.sin(pull));
+  const core = new Uint8Array(MW * MH);
+  for (let y = 0; y < MH; y++) for (let x = 0, i = y * MW; x < MW; x++, i++) {
+    if (hole[i]) continue;                                   // torn away, so what is underneath shows
+    const xx = x - sx, yy = y - sy;
+    const pulled = xx >= 0 && xx < MW && yy >= 0 && yy < MH && hole[yy * MW + xx] && lip[i] > -0.3;
+    if (pulled || far[i] * 2 <= 1 + 8 * thin[i]) core[i] = 1;
+  }
+  return { hole, core };
+}
+// Cut the sheet and lay the white core on its torn edge, pixel by pixel in the sheet's own picture.
+// (An earlier version drew a small mask canvas, changed it and drew it again. Safari used the
+// changed mask for both, which wiped every sheet but the bottom one.)
+function cutSheet(g, { hole, core }, paper = CORE) {
+  const pic = g.getImageData(0, 0, W, H), q = pic.data;
+  for (let y = 0; y < H; y++) for (let x = 0, o = y * W * 4, row = (y >> 1) * MW; x < W; x++, o += 4) {
+    const i = row + (x >> 1);
+    if (hole[i]) q[o + 3] = 0;
+    else if (core[i]) { q[o] = paper[0]; q[o + 1] = paper[1]; q[o + 2] = paper[2]; q[o + 3] = 255; }
+  }
+  g.putImageData(pic, 0, 0);
+}
+// The matched works in an order set by chance. If chance put a nearly blank sheet on top (a pale
+// drawing on white paper) it changes places with the busiest one, since the top sheet is the
+// frame round every tear and most of what is seen.
+function shuffled(ps, r) {
   const order = ps.map((_, i) => i);
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-  const sheets = order.slice(0, 6).map(i => ps[i]), top = Math.max(1, sheets.length - 1);
-  // The top sheet is the frame round every tear, so it is most of what is seen. If chance put a
-  // nearly blank sheet there (a pale drawing on white paper) it changes places with the busiest one.
+  return order.map(i => ps[i]);
+}
+function busyOnTop(sheets) {
   const inks = sheets.map(p => inkOf(p.whole)), last = sheets.length - 1;
-  if (inks[last].blank) {
+  if (last > 0 && inks[last].blank) {
     const k = inks.reduce((a, v, i) => v.ink > inks[a].ink ? i : a, 0);
     [sheets[k], sheets[last]] = [sheets[last], sheets[k]];
   }
+  return sheets;
+}
+function layTorn(ctx, ps, r, people) {
+  const pts = tearPlaces(people);
+  const sheets = busyOnTop(shuffled(ps, r).slice(0, 6)), top = Math.max(1, sheets.length - 1);
   const owner = new Uint8Array(MW * MH);                 // which sheet shows at each place, counted from 0. The bottom sheet is everywhere to begin with
   sheets.forEach((p, d) => {
     const sheet = makeCanvas(W, H), g = sheet.getContext("2d"), k = Math.max(W / p.whole.width, H / p.whole.height) * 1.001;
     g.imageSmoothingQuality = "high";
     g.drawImage(p.whole, (W - p.whole.width * k) / 2, (H - p.whole.height * k) / 2, p.whole.width * k, p.whole.height * k);
     if (d) {
-      const rough = fbm(r);
-      let hole = new Uint8Array(MW * MH);
-      for (let t = 0; t < 4; t++) {
-        const rad = 0.62 * sizes[t] * (0.45 + 0.55 * d / top);
-        const cx = (pts[t][0] + between(r, -0.22, 0.22) * rad) / 2, cy = (pts[t][1] + between(r, -0.22, 0.22) * rad) / 2;
-        const a = 0.45 * normal(r) + (r() < 0.7 ? Math.PI / 2 : 0), ca = Math.cos(a), sa = Math.sin(a);     // mostly up and down, the way a poster is pulled
-        const long = rad * between(r, 1.25, 1.7) / 2, short = rad * between(r, 0.7, 0.9) / 2;
-        const reach = Math.ceil(long * 1.9), xa = Math.max(0, Math.floor(cx - reach)), xb = Math.min(MW, Math.ceil(cx + reach)), ya = Math.max(0, Math.floor(cy - reach)), yb = Math.min(MH, Math.ceil(cy + reach));
-        for (let y = ya; y < yb; y++) for (let x = xa, i = y * MW + xa; x < xb; x++, i++) {
-          const dx = x - cx, dy = y - cy, u = (dx * ca + dy * sa) / long, v = (dy * ca - dx * sa) / short;
-          if (Math.sqrt(u * u + v * v) + 0.2 * rough[i] < 1) hole[i] = 1;
-        }
-      }
-      for (const on of [false, false, true, true, true, true, false, false]) hole = grow(hole, on);      // open, then close
-      // how far each kept pixel is from the tear, two sweeps
-      const far = new Float32Array(MW * MH).fill(1e4);
-      for (let i = 0; i < far.length; i++) if (hole[i]) far[i] = 0;
-      for (let y = 0; y < MH; y++) for (let x = 0, i = y * MW; x < MW; x++, i++) {
-        if (x > 0 && far[i - 1] + 1 < far[i]) far[i] = far[i - 1] + 1;
-        if (y > 0) { if (far[i - MW] + 1 < far[i]) far[i] = far[i - MW] + 1; if (x > 0 && far[i - MW - 1] + 1.41 < far[i]) far[i] = far[i - MW - 1] + 1.41; if (x < MW - 1 && far[i - MW + 1] + 1.41 < far[i]) far[i] = far[i - MW + 1] + 1.41; }
-      }
-      for (let y = MH - 1; y >= 0; y--) for (let x = MW - 1, i = y * MW + x; x >= 0; x--, i--) {
-        if (x < MW - 1 && far[i + 1] + 1 < far[i]) far[i] = far[i + 1] + 1;
-        if (y < MH - 1) { if (far[i + MW] + 1 < far[i]) far[i] = far[i + MW] + 1; if (x < MW - 1 && far[i + MW + 1] + 1.41 < far[i]) far[i] = far[i + MW + 1] + 1.41; if (x > 0 && far[i + MW - 1] + 1.41 < far[i]) far[i] = far[i + MW - 1] + 1.41; }
-      }
-      // the white core. A thin band that comes and goes, and a wider lip on the side the paper was pulled toward
-      const thin = fbm(r, [30, 80, 200]), lip = fbm(r, [18, 50]);
-      const pull = between(r, 0, 2 * Math.PI), by = between(r, 12, 26) / 2, sx = Math.round(by * Math.cos(pull)), sy = Math.round(by * Math.sin(pull));
-      const core = new Uint8Array(MW * MH);
-      for (let y = 0; y < MH; y++) for (let x = 0, i = y * MW; x < MW; x++, i++) {
-        if (hole[i]) continue;                                   // torn away, so what is underneath shows
-        owner[i] = d;
-        const xx = x - sx, yy = y - sy;
-        const pulled = xx >= 0 && xx < MW && yy >= 0 && yy < MH && hole[yy * MW + xx] && lip[i] > -0.3;
-        if (pulled || far[i] * 2 <= 1 + 8 * thin[i]) core[i] = 1;
-      }
-      // Cut the sheet and lay the white core on its torn edge, pixel by pixel in the sheet's own picture.
-      // (An earlier version drew a small mask canvas, changed it and drew it again. Safari used the
-      // changed mask for both, which wiped every sheet but the bottom one.)
-      const pic = g.getImageData(0, 0, W, H), q = pic.data;
-      for (let y = 0; y < H; y++) for (let x = 0, o = y * W * 4, row = (y >> 1) * MW; x < W; x++, o += 4) {
-        const i = row + (x >> 1);
-        if (hole[i]) q[o + 3] = 0;
-        else if (core[i]) { q[o] = CORE[0]; q[o + 1] = CORE[1]; q[o + 2] = CORE[2]; q[o + 3] = 255; }
-      }
-      g.putImageData(pic, 0, 0);
+      const cut = tearSheet(r, d, top, pts);
+      for (let i = 0; i < owner.length; i++) if (!cut.hole[i]) owner[i] = d;
+      cutSheet(g, cut);
     }
     ctx.drawImage(sheet, 0, 0);
   });
   return { w: MW, h: MH, owner, works: sheets.map(p => p.work) };      // so a page can tell which work is under a finger
+}
+
+// ---- the look of one card -------------------------------------------------------
+// Every work keeps its own tone. Nothing is tinted, toned, inked or turned to a negative. What
+// differs from card to card is drawn from the works on it and nothing else, so the same card always
+// comes out the same. It is the paper that shows in a torn edge.
+const PAPERS = [[246, 244, 237], [247, 241, 229], [240, 242, 243], [248, 243, 238]];
+function lookOf(works) {
+  const r = rng(hash(works.map(w => w.id).join(",") + "|look")), p = Math.floor(r() * PAPERS.length);
+  return { r, paper: PAPERS[p] };
+}
+// Where a sheet shows most. The middle of the largest patch of it that is left to see, found on a
+// small copy of the map. The edge of the card counts as an edge of the patch.
+function bestSpot(owner, d) {
+  const S = 4, sw = MW / S, sh = MH / S, far = new Float32Array(sw * sh);
+  for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) far[y * sw + x] = owner[(y * S + 2) * MW + x * S + 2] === d ? 1e4 : 0;
+  const at = (x, y) => x < 0 || y < 0 || x >= sw || y >= sh ? 0 : far[y * sw + x];
+  for (let y = 0; y < sh; y++) for (let x = 0, i = y * sw; x < sw; x++, i++) if (far[i]) far[i] = Math.min(far[i], at(x - 1, y) + 1, at(x, y - 1) + 1, at(x - 1, y - 1) + 1.41, at(x + 1, y - 1) + 1.41);
+  let best = 0, bi = -1;
+  for (let y = sh - 1; y >= 0; y--) for (let x = sw - 1, i = y * sw + x; x >= 0; x--, i--) {
+    if (far[i]) far[i] = Math.min(far[i], at(x + 1, y) + 1, at(x, y + 1) + 1, at(x + 1, y + 1) + 1.41, at(x - 1, y + 1) + 1.41);
+    if (far[i] > best) { best = far[i]; bi = i; }
+  }
+  return bi < 0 ? null : { x: (bi % sw + 0.5) * S * 2, y: (Math.floor(bi / sw) + 0.5) * S * 2, r: best * S * 2 };
+}
+// Put a sheet on the card. It always covers the card. With a spot, and a known subject in the work
+// (work.focus, the figures or the object in it), the sheet is slid and enlarged a little so the
+// subject lands where the sheet shows. So a horse shows as a horse and not as the grass beside it.
+function placeSheet(g, im, focus, spot, heads = false) {
+  const k0 = Math.max(W / im.width, H / im.height) * 1.001, clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  let k = k0, x = (W - im.width * k) / 2, y = (H - im.height * k) / 2;
+  if (focus && spot && spot.r > 50) {
+    const fw = (focus[2] - focus[0]) * im.width, fh = (focus[3] - focus[1]) * im.height;
+    k = clamp(2.6 * spot.r / Math.max(fw, fh, 1), k0, 1.35 * k0);
+    x = clamp(spot.x - k * im.width * (focus[0] + focus[2]) / 2, W - k * im.width, 0);
+    y = clamp(spot.y - k * im.height * (focus[1] + (focus[3] - focus[1]) * (heads ? 0.34 : 0.5)), H - k * im.height, 0);      // people are framed on head and shoulders, so a tear is less likely to take a head off
+  }
+  g.imageSmoothingQuality = "high";
+  g.drawImage(im, x, y, im.width * k, im.height * k);
+}
+// Torn posters, composed. The same tears as layTorn, each sheet in its own tone, with the white of
+// the torn paper along every tear. Then each sheet is slid so its subject lands where that sheet shows.
+function layPose(ctx, ps, r, snaps, look) {
+  const pts = tearPlaces((snaps[snaps.length - 1] || {}).people);
+  const sheets = busyOnTop(shuffled(ps, r).slice(0, 6));
+  const top = Math.max(1, sheets.length - 1), owner = new Uint8Array(MW * MH), cuts = [null];
+  sheets.forEach((p, d) => {
+    if (!d) return;
+    cuts[d] = tearSheet(r, d, top, pts);
+    for (let i = 0; i < owner.length; i++) if (!cuts[d].hole[i]) owner[i] = d;
+  });
+  sheets.forEach((p, d) => {
+    const sheet = makeCanvas(W, H), g = sheet.getContext("2d");
+    // not every sheet. One in five stays where it fell, so some of the card is still texture and background
+    placeSheet(g, p.whole, p.work.focus, p.work.focus && look.r() < 0.8 ? bestSpot(owner, d) : null, !p.work.obj);
+    if (d) cutSheet(g, cuts[d], look.paper);
+    ctx.drawImage(sheet, 0, 0);
+  });
+  return { w: MW, h: MH, owner, works: sheets.map(p => p.work) };
 }
 // The surface the picture sits on. A plain weave, each cell one thread crossing over, some
 // threads fatter than others. It lightens as much as it darkens. The printed card gets wider
@@ -338,9 +417,18 @@ async function drawGround(ctx, kind, ps, r) {
   return { id: g.id, artist: g.artist, title: g.title, date: g.date, credit: g.credit };
 }
 
+// What the machine says, in the corner, in a plain fixed width face. The print page calls this itself, once for each copy of a card.
+export function stampOn(canvas, text) {
+  const ctx = canvas.getContext("2d");
+  ctx.font = "bold 30px ui-monospace, Menlo, Consolas, monospace";
+  const tw = ctx.measureText(text).width;
+  ctx.fillStyle = "rgb(240,242,246)"; ctx.fillRect(W - tw - 92, H - 96, tw + 32, 52);
+  ctx.fillStyle = COBALT; ctx.textBaseline = "middle"; ctx.fillText(text, W - tw - 76, H - 69);
+}
+
 // stamp is the line in the corner (the card's name, number and date). Without it the count of poses and works is given.
-// local reads artwork from cache/img. The answer also has regions when the layout is torn posters,
-// a small map of which work shows where (see layTorn).
+// false leaves the corner bare. local reads artwork from cache/img. With torn posters the answer
+// also has regions, a small map of which work shows where (see layTorn).
 export async function renderCollage(snaps, { layout = "torn", ground = "martin", cutall = true, pd = null, print = false, stamp = "", local = false } = {}) {
   const works = [], seen = new Map();
   for (const sn of snaps) {
@@ -351,26 +439,22 @@ export async function renderCollage(snaps, { layout = "torn", ground = "martin",
   }
   if (!works.length) return null;
   const r = rng(hash(works.map(w => w.id).join(",") + `|${layout}|${ground}|${cutall}`));
-  const torn = layout === "torn";                                // whole sheets, so nothing needs cutting out
+  const torn = layout === "torn" || layout === "pose";           // whole sheets, so nothing needs cutting out
   const ps = (await Promise.all(works.map(w => pieceOf(w, !torn && (cutall || (pd && pd.has(w.id))), local)))).filter(Boolean);
   if (!ps.length) return null;
   const canvas = makeCanvas(W, H), ctx = canvas.getContext("2d");
   ctx.imageSmoothingQuality = "high";
   let under = null, regions = null;
+  const look = lookOf(works);
   if (torn) {
-    regions = layTorn(ctx, ps, r, (snaps[snaps.length - 1] || {}).people);
+    regions = layout === "pose" ? layPose(ctx, ps, r, snaps, look) : layTorn(ctx, ps, r, (snaps[snaps.length - 1] || {}).people);
     weave(ctx, print ? 0.6 : 1, print ? 16 : 10);
   } else if (layout === "fill") layFill(ctx, ps, r);
   else {
     under = await drawGround(ctx, ground, ps, r);
     (layout === "diagonal" ? layDiagonal : laySpiral)(ctx, ps, r);
   }
-  // what the machine says, in a plain fixed width face
-  const text = stamp || `${snaps.length} POSES  ${works.length} WORKS`;
-  ctx.font = "bold 30px ui-monospace, Menlo, Consolas, monospace";
-  const tw = ctx.measureText(text).width;
-  ctx.fillStyle = "rgb(240,242,246)"; ctx.fillRect(W - tw - 92, H - 96, tw + 32, 52);
-  ctx.fillStyle = COBALT; ctx.textBaseline = "middle"; ctx.fillText(text, W - tw - 76, H - 69);
+  if (stamp !== false) stampOn(canvas, stamp || `${snaps.length} POSES  ${works.length} WORKS`);
   const credits = ps.map(p => ({ id: p.work.id, artist: p.work.artist, title: p.work.title, date: p.work.date, credit: p.work.credit }));
   if (under && !credits.some(c => c.id === under.id)) credits.push(under);
   return { canvas, credits, regions };

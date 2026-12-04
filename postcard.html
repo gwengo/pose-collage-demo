@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Postcard, Gesture</title>
+<title>Print the card, Pose Modern</title>
 <link rel="icon" href="data:,">
 <!--
   The postcard for one encounter. This page settles sizing and plumbing, not the look.
@@ -19,7 +19,8 @@
   ?marks=1       with sheet, print the outline of each card. For a test on plain paper,
                  held against a card sheet to see that the cards line up
   ?sheet=1       print on a whole Avery sheet instead of one card. Sets size=avery
-  ?copies=2      with sheet, how many copies of the card (one each for the two people)
+  ?copies=2      how many copies of the card. Left off, it is one for each person who posed (card.people).
+                 Each copy is marked as one of a set, 1/2 and 2/2, or 1/1 for one person
   ?slot=1        with sheet, which of the four positions to start at, so a sheet with two
                  cards already torn off can go through again with slot=3
   ?portrait=1    turn the paper upright
@@ -34,18 +35,31 @@
   ?type=5.5      credit text size in points
   ?local=1       artwork from cache/img and cutout masks from cache/masks
   ?nocut=1       never remove a background, even for objects
-  ?guides=0      hide the dashed safe area on screen (it never prints)
+  ?autoprint=1   print as soon as the card is drawn. The web page loads this out of sight when its own address has ?autoprint=1
+  ?guides=0      hide the dashed safe area on screen (it never prints). A card from the web page shows it only with ?guides=1
   ?bleed=1       collage cards only. The collage fills the card and the edge trims it
 -->
 <style>
-body { margin: 0; background: #e9e6df; color: #111; font: 13px/1.45 "Helvetica Neue", Helvetica, Arial, sans-serif; }
-#bar { padding: 16px 28px 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-#bar button { font: inherit; padding: 5px 12px; }
-#sheet { display: flex; flex-wrap: wrap; gap: 28px; padding: 20px 28px; align-items: flex-start; }
+body { margin: 0; background: #f8f8f6; color: #111; font: 15px/1.45 "Helvetica Neue", Helvetica, Arial, sans-serif; }
+#mast { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; padding: 16px 28px 14px; margin-bottom: 10px; position: relative; }
+#mast::after { content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 10px; background: linear-gradient(135deg, #111 50%, transparent 50%) 0 0 / 14px 10px, linear-gradient(225deg, #111 50%, transparent 50%) 0 0 / 14px 10px; }
+#mast a { font-size: 22px; line-height: 1; text-decoration: none; color: #111; } #mast .pose { font-family: Didot, "Bodoni 72", "Bodoni MT", "Playfair Display", Georgia, serif; font-style: italic; color: #244ec4; letter-spacing: -.03em; } #mast .modern { font-weight: 800; text-transform: uppercase; letter-spacing: -.05em; }
+#bar { padding: 20px 28px 0; display: flex; gap: 10px 12px; align-items: center; flex-wrap: wrap; }
+#bar button { font: inherit; font-weight: 500; padding: .55em 1em; min-height: 44px; background: transparent; color: #111; border: 1.5px solid #111; border-radius: 0; cursor: pointer; }
+#bar button:hover { background: #111; color: #f8f8f6; } #bar button:focus-visible { outline: 3px solid #244ec4; outline-offset: 3px; }
+#bar #print { font-weight: 700; background: #ffd400; border-width: 2px; box-shadow: 4px 4px 0 #111; } #bar #print:hover { background: #ffd400; color: #111; }
+#msg { flex-basis: 100%; color: #55534e; }
+/* On screen each copy is a row, its front and its back side by side, so the poses sit next to the poster they made.
+   On paper every side is a page of its own, front then back, which is what two sided printing wants. */
+.pair { margin: 0 0 8px; } .pair h2 { font-size: 15px; margin: 0 0 10px; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; max-width: 1500px; }
+.two figure { margin: 0; } .two figcaption { color: #55534e; margin-bottom: 6px; }
+@media (max-width: 560px) { .two { grid-template-columns: minmax(0, 1fr); } }
+#sheet { display: flex; flex-wrap: wrap; gap: 28px; padding: 20px 28px; align-items: flex-start; } #sheet.pairs { display: block; }
 .side { position: relative; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.18); flex: none; }
 .side canvas { display: block; width: 100%; height: 100%; }
 .guide { position: absolute; border: 1px dashed rgba(228,0,43,.75); pointer-events: none; }
-#notes { max-width: 640px; padding: 0 28px 40px; }
+#notes { max-width: 640px; padding: 0 28px 40px; } #notes summary { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; }
 #notes h2 { font-size: 14px; margin: 0 0 6px; }
 #notes table { border-collapse: collapse; font-size: 12px; }
 #notes td, #notes th { text-align: left; font-weight: normal; padding: 3px 12px 3px 0; border-bottom: 1px solid #cfcbc2; vertical-align: top; }
@@ -55,11 +69,11 @@ body { margin: 0; background: #e9e6df; color: #111; font: 13px/1.45 "Helvetica N
 .page { position: relative; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.18); flex: none; }
 .page .side { position: absolute; box-shadow: none; background: none; }
 .perf { position: absolute; inset: 0; border: 1px dashed #b9b4a8; pointer-events: none; }
-@media screen { .side { zoom: 1.3; } .page { zoom: .8; } .page .side { zoom: 1; } }
+@media screen { #sheet > .side { zoom: 1.3; } .page { zoom: .8; } .page .side { zoom: 1; } .two .side { width: 100% !important; height: auto !important; } }
 @media print {
-  body { background: none; } #bar, #notes, .guide, .perf { display: none; }
+  body { background: none; } #mast, #bar, #notes, .guide, .perf { display: none; }
   body.marks .perf { display: block; border-color: #888; }
-  #sheet { display: block; padding: 0; }
+  #sheet, #sheet.pairs { display: block; padding: 0; } .pair, .two, .two figure { display: block; margin: 0; max-width: none; } .pair h2, .two figcaption { display: none; }
   .side, .page { box-shadow: none; break-after: page; page-break-after: always; }
   .page .side { break-after: auto; page-break-after: auto; }
 }
@@ -67,16 +81,17 @@ body { margin: 0; background: #e9e6df; color: #111; font: 13px/1.45 "Helvetica N
 <style id="page"></style>
 </head>
 <body>
+<header id="mast"><a href="./"><span class="pose">Pose</span> <span class="modern">Modern</span></a><span>Print the card</span></header>
 <div id="bar" hidden>
   <button id="print">Print</button>
-  <button id="saveFront">Save front PNG</button>
-  <button id="saveBack" hidden>Save back PNG</button>
+  <button id="saveFront">Save the front</button>
+  <button id="saveBack" hidden>Save the back</button>
   <span id="msg"></span>
 </div>
 <div id="sheet"></div>
 <aside id="notes"></aside>
 <script type="module">
-import { RULE_PEOPLE as RULE } from "./piece.js?v=1796341641";
+import { RULE_PEOPLE as RULE } from "./piece.js?v=1796401140";
 const Q = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -294,9 +309,10 @@ function frontFooter(ctx, ps, card, safe) {
 }
 
 // The card back is drawn by card.js, the same code the web page uses.
-async function drawPoseBack(snaps, card, extra) {
-  const { drawCardBack } = await import("./card.js?v=1796341641");
-  return drawCardBack(snaps, { W, H, safe: px(SAFE), paper: PAPER, place: PLACE, rule: RULE, tag: `No. ${serial(card)}   ${dateOf(card)}`, local: LOCAL, extra });
+// mark says which copy of a set this is, 1/2 or 2/2 for two people and 1/1 for one, the way an edition of prints is numbered.
+async function drawPoseBack(snaps, card, extra, mark = "") {
+  const { drawCardBack } = await import("./card.js?v=1796401140");
+  return drawCardBack(snaps, { W, H, safe: px(SAFE), paper: PAPER, place: PLACE, rule: RULE, tag: `No. ${serial(card)}${mark ? ` \u00b7 ${mark}` : ""}   ${dateOf(card)}`, local: LOCAL, extra });
 }
 
 // A card whose front is one collage made by collage/render.py. The collage is shown
@@ -305,46 +321,72 @@ async function drawPoseBack(snaps, card, extra) {
 // pose and the fixed recipe has no snapshots, so its back is a plain list of credits.
 // With collect the two sides are handed back and not put on the page, so several cards can share one sheet.
 async function collageCard(card, collect = false) {
-  let img = null;
-  if (card.collage.hosted) {                             // no server. Draw the same collage again here
-    const { renderCollage } = await import("./collage.js?v=1796341641");
-    const out = await renderCollage(card.collage.snaps, { ...card.collage.hosted, print: true });
-    if (out) { img = out.canvas; card.collage.credits = out.credits; }
+  let img = null, stamp = null;
+  if (card.collage.hosted) {                             // no server. Draw the same collage again here, and stamp each copy afterwards
+    const { renderCollage, stampOn } = await import("./collage.js?v=1796401140");
+    const out = await renderCollage(card.collage.snaps, { ...card.collage.hosted, print: true, stamp: false });
+    if (out) { img = out.canvas; card.collage.credits = out.credits; stamp = (cv, mark) => stampOn(cv, `${card.collage.hosted.stamp || ""}${mark ? `  ${mark}` : ""}`.trim()); }
   } else img = await load(card.collage.url);
   if (!img) { $("sheet").innerHTML = `<p id="empty">The collage did not load.${card.collage.hosted ? "" : " Is collage/serve.py running?"}</p>`; return; }
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
   const ps = card.collage.credits.map(w => ({ work: w }));
   const side = Q.has("credits") ? CREDITS : "back";
   const bleed = side === "back" && Q.has("bleed") && Q.get("bleed") !== "0";
-  const c = canvas(W, H), ctx = c.getContext("2d");
-  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H); ctx.imageSmoothingQuality = "high";
+  // One card for each person who posed, marked as a set. A card a single person made is 1/1.
+  const people = card.people === 1 ? 1 : 2, copies = collect ? 1 : Q.has("copies") ? COPIES : people, marks = Array.from({ length: copies }, (_, i) => collect ? "" : `${i + 1}/${copies}`);
   const m = px(SAFE), safe = { x: m, y: m, w: W - 2 * m, h: H - 2 * m };
-  const area = bleed ? { x: 0, y: 0, w: W, h: H } : side === "front" ? frontFooter(ctx, ps, card, safe) : safe;
-  const k = bleed ? Math.max(area.w / iw, area.h / ih) : Math.min(area.w / iw, area.h / ih);
-  const w = iw * k, h = ih * k;
-  ctx.drawImage(img, area.x + (area.w - w) / 2, area.y + (area.h - h) / 2, w, h);
+  let w = 0, h = 0;
+  const front = mark => {
+    const c = canvas(W, H), ctx = c.getContext("2d");
+    ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H); ctx.imageSmoothingQuality = "high";
+    const area = bleed ? { x: 0, y: 0, w: W, h: H } : side === "front" ? frontFooter(ctx, ps, card, safe) : safe;
+    const k = bleed ? Math.max(area.w / iw, area.h / ih) : Math.min(area.w / iw, area.h / ih);
+    w = iw * k; h = ih * k;
+    let pic = img;
+    if (stamp) { pic = canvas(iw, ih); pic.getContext("2d").drawImage(img, 0, 0); stamp(pic, mark); }
+    ctx.drawImage(pic, area.x + (area.w - w) / 2, area.y + (area.h - h) / 2, w, h);
+    return c;
+  };
+  const fronts = marks.map(front), c = fronts[0];
   $("page").textContent = `@page { size: ${SHEET ? 2 * PW : PW}in ${SHEET ? 2 * PH : PH}in; margin: 0; }`;
-  if (!collect) { if (SHEET) mountSheet(c, false); else mount(c, true); }
-  let back = null;
+  let backs = [], back = null;
   if (side === "back") {
     const snaps = card.collage.snaps, matched = new Set((snaps || []).filter(sn => sn.work).map(sn => sn.work.id));
     const extra = card.collage.credits.filter(w => !matched.has(w.id)).map(w => `${stop(w.artist)} ${stop(clip(w.title, 60) + (w.date ? ", " + w.date : ""))}`).join(" ");
-    back = snaps && snaps.length ? await drawPoseBack(snaps, card, extra ? "Behind them. " + extra : "") : drawBack(ps, card);
-    if (collect) return { c, back: back.c };
-    if (SHEET) mountSheet(back.c, true); else mount(back.c, true); $("saveBack").hidden = false;
+    for (const mark of marks) backs.push(snaps && snaps.length ? await drawPoseBack(snaps, card, extra ? "Cut-outs from other works. " + extra : "", mark) : drawBack(ps, card));
+    back = backs[0];
   }
-  if (collect) return { c, back: null };
+  if (collect) return { c, back: back ? back.c : null };
+  if (SHEET) {                                           // the copies take places on one perforated sheet, starting at SLOT
+    const at = list => { const four = [null, null, null, null]; list.forEach((cv, i) => { if (SLOT - 1 + i < 4) four[SLOT - 1 + i] = cv; }); return four; };
+    mountMany(at(fronts), false); if (backs.length) mountMany(at(backs.map(b => b.c)), true);
+  } else {                                               // each copy is a row on screen, its front beside its back
+    $("sheet").classList.add("pairs");
+    fronts.forEach((f, i) => {
+      const pair = Object.assign(document.createElement("section"), { className: "pair" }), two = Object.assign(document.createElement("div"), { className: "two" });
+      pair.append(Object.assign(document.createElement("h2"), { textContent: copies > 1 ? `Card ${marks[i].replace("/", " of ")}` : "Your card" }), two);
+      for (const [name, cv] of [["Front. The poster", f], ["Back. Each pose beside the work it matched", backs[i] && backs[i].c]]) {
+        if (!cv) continue;
+        const fig = document.createElement("figure"); fig.append(Object.assign(document.createElement("figcaption"), { textContent: name }));
+        cv.setAttribute("role", "img"); cv.setAttribute("aria-label", `${name.split(".")[0]} of ${copies > 1 ? `card ${marks[i].replace("/", " of ")}` : "your card"}`);
+        mount(cv, Q.get("guides") === "1", fig).style.aspectRatio = `${PW} / ${PH}`; two.append(fig);
+      }
+      $("sheet").append(pair);
+    });
+  }
+  $("saveBack").hidden = !back;
   $("bar").hidden = false;
   $("print").onclick = () => print();
   $("saveFront").onclick = () => save(c, `postcard-${serial(card)}-front.png`);
   $("saveBack").onclick = () => back && save(back.c, `postcard-${serial(card)}-back.png`);
-  $("notes").innerHTML = `
-    <h2>Sizing, collage card</h2>
+  $("msg").textContent = `${copies > 1 ? `A set of ${copies}, one card each, marked ${marks.join(" and ")}.` : "One card, marked 1/1."} Print two sided at 100 percent, flipping on the short edge.`;
+  $("notes").innerHTML = `<details><summary>Paper and sizing</summary>
     <p>${SIZE} paper, ${PW} by ${PH} inches, ${W} by ${H} pixels at ${DPI} dpi. The collage prints ${(w / DPI).toFixed(2)} by ${(h / DPI).toFixed(2)} inches
-      at ${Math.round(iw / (w / DPI))} pixels to the inch${bleed ? ", trimmed by the card edge" : ", whole"}. ${ps.length} works credited on the ${side}.</p>
+      at ${Math.round(iw / (w / DPI))} pixels to the inch${bleed ? ", trimmed by the card edge" : ", whole"}. ${ps.length} works credited on the ${side}. Add ?guides=1 to the address to see the safe area.</p>
     ${back && back.overflow ? `<p><b>Some credits on the back are cut short at this size.</b> Use smaller type (?type=).</p>` : ""}
-    ${SHEET ? `<p>Avery 3380 sheet, ${COPIES} ${COPIES === 1 ? "copy" : "copies"} starting at position ${SLOT}. Print at 100 percent, two sided, flip on the short edge.</p>` : ""}`;
-  window.postcard = { card, ps, front: { c }, back, W, H };
+    ${SHEET ? `<p>Avery 3380 sheet, ${copies} ${copies === 1 ? "copy" : "copies"} starting at position ${SLOT}.</p>` : `<p>For Avery 5689 or 3380 postcard sheets add ?sheet=1 to the address. Other sizes are ?size=5x7, a6, selphy and qsl.</p>`}</details>`;
+  window.postcard = { card, ps, front: { c }, fronts, back, backs, marks, W, H };
+  if (Q.has("autoprint") && !window.autoprinted) { window.autoprinted = true; setTimeout(() => print(), 400); }      // a station with a printer beside it prints the card as soon as it is drawn
 }
 function drawFront(ps, card) {
   const c = canvas(W, H), ctx = c.getContext("2d");
@@ -396,7 +438,7 @@ function mount(c, guide, into = $("sheet")) {
   side.append(c);
   if (guide && Q.get("guides") !== "0") {
     const g = Object.assign(document.createElement("div"), { className: "guide" });
-    g.style.inset = SAFE + "in"; side.append(g);
+    g.style.inset = `${SAFE / PH * 100}% ${SAFE / PW * 100}%`; side.append(g);      // in parts of the card, so it is right at any size on screen
   }
   into.append(side);
   return side;

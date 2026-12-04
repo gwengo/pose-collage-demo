@@ -83,6 +83,11 @@ mark { color: var(--hi-ink); background: linear-gradient(var(--hi), var(--hi)) n
 
 /* hello and thank you */
 .pre { font: italic calc(var(--u) * 5) var(--serif); letter-spacing: -.02em; }
+/* the first slide. The two names, large enough to copy down from the back of a theater, each over what they do */
+.team { display: flex; justify-content: center; gap: calc(var(--u) * 7); width: auto; margin-top: calc(var(--u) * 1.6); }
+.team li { text-align: left; border-top: calc(var(--b) * 2) solid var(--ink); padding-top: calc(var(--u) * 1.3); }
+.team b { display: block; font-size: calc(var(--u) * 5.2); line-height: 1; font-weight: 800; letter-spacing: -.045em; white-space: nowrap; }
+.team span { display: block; margin-top: calc(var(--u) * 1); font: 500 calc(var(--u) * 1.9) var(--mono); letter-spacing: .1em; text-transform: uppercase; }
 .url { font: 500 calc(var(--u) * 2.8) var(--mono); background: var(--ink); color: #fff; padding: .5em .9em; width: auto; }
 
 /* the prompt. Two ends and the line between them */
@@ -143,34 +148,34 @@ mark { color: var(--hi-ink); background: linear-gradient(var(--hi), var(--hi)) n
 .step[data-state="all"] { flex-grow: 1; opacity: 1; } .step[data-state="all"] h3 { font-size: calc(var(--u) * 3.4); }
 .step:not([data-state="todo"]) .body { opacity: 1; }
 .caps { position: relative; height: calc(var(--u) * 7.4); }
-.caps p { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; font-size: calc(var(--u) * 3.3); line-height: 1.1; font-weight: 600; letter-spacing: -.025em; text-wrap: balance; opacity: 0; transition: opacity .5s; }
+.caps p { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font-size: calc(var(--u) * 3.3); line-height: 1.1; font-weight: 600; letter-spacing: -.025em; text-wrap: balance; opacity: 0; transition: opacity .5s; }
 #process[data-step="1"] .caps p:nth-child(1), #process[data-step="2"] .caps p:nth-child(2), #process[data-step="3"] .caps p:nth-child(3), #process[data-step="4"] .caps p:nth-child(4), #process[data-step="5"] .caps p:nth-child(5) { opacity: 1; transition-delay: .35s; }
 /* things that take turns. Only the first shows until its step is the one being told */
 .cyc > * { opacity: 0; } .cyc > :first-child { opacity: 1; }
-[data-state="active"] .cyc > * { opacity: 0; animation: cyc 9s linear infinite; animation-delay: calc(var(--k) * 1.8s + .5s); }
-@keyframes cyc { 0% { opacity: 0; } 2%, 20% { opacity: 1; } 22%, 100% { opacity: 0; } }
-/* 01 engage. The camera's view of two people, moving through the five poses of a real card, and the ten seconds running out */
+[data-state="active"] .cyc > * { opacity: 0; animation: cyc calc(var(--n, 6) * 1.8s) linear infinite; animation-delay: calc(var(--k) * 1.8s + .5s); }
+@keyframes cyc { 0% { opacity: 0; } 2%, 15.67% { opacity: 1; } 17.67%, 100% { opacity: 0; } }      /* The script writes this again for however many poses the card holds */
+/* 01 engage. The camera's view of two people, moving through the poses of a real card, and the ten seconds running out */
 .gfx svg.view { display: block; width: 100%; height: 100%; background: #000; outline: var(--b) solid #444; }
 .view .ten { fill: var(--yellow); transform-box: fill-box; transform-origin: 0 50%; }
-[data-state="active"] .view .ten { animation: fill 9s linear infinite .5s; }
+[data-state="active"] .view .ten { animation: fill calc(var(--n, 6) * 1.8s) linear infinite .5s; }
 @keyframes fill { from { transform: scaleX(0); } }
 /* 02 capture. The pose as the camera saw it, and the same pose laid over the work that stands the same way */
 .capture { display: flex; justify-content: center; }
 .capture .side { display: none; flex-direction: column; justify-content: center; gap: calc(var(--u) * 1.4); min-width: 0; }
 .cam { position: relative; aspect-ratio: 900 / 385; background: #000; outline: var(--b) solid #444; }
 .cam svg, .big .work { position: absolute; inset: 0; width: 100%; height: 100%; }
-.minis { display: grid; grid-template-columns: repeat(5, 1fr); gap: calc(var(--u) * .9); }
+.minis { display: grid; grid-template-columns: repeat(var(--n, 6), 1fr); gap: calc(var(--u) * .9); }
 .big { position: relative; height: 100%; aspect-ratio: 1; outline: var(--b) solid #444; }
 [data-state="active"] .capture { width: 100cqw; height: 100cqh; aspect-ratio: auto; display: grid; grid-template-columns: 1fr min(100cqh, 52cqw); gap: calc(var(--u) * 2.4); align-items: center; }
 [data-state="active"] .capture .side { display: flex; }
 [data-state="active"] .big { width: 100%; height: auto; }
-.work { position: relative; aspect-ratio: 1; background: url(present-works.jpg) calc(var(--k) * 25%) 0 / 500% 100%; }
+.work { position: relative; aspect-ratio: 1; background: url(present-works.jpg) calc(var(--k) * 100% / (var(--n, 6) - 1)) 0 / calc(var(--n, 6) * 100%) 100%; }
 .work svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .minis .work::after { content: ""; position: absolute; inset: 0; outline: calc(var(--b) * 1.6) solid var(--yellow); opacity: 0; }
-[data-state="active"] .minis .work::after { animation: cyc 9s linear infinite; animation-delay: calc(var(--k) * 1.8s + .5s); }
-[data-state="active"] .big .work svg { animation: settle 9s var(--ease) infinite; animation-delay: calc(var(--k) * 1.8s + .5s); }
+[data-state="active"] .minis .work::after { animation: cyc calc(var(--n, 6) * 1.8s) linear infinite; animation-delay: calc(var(--k) * 1.8s + .5s); }
+[data-state="active"] .big .work svg { animation: settle calc(var(--n, 6) * 1.8s) var(--ease) infinite; animation-delay: calc(var(--k) * 1.8s + .5s); }
 @keyframes settle { 0%, 3% { opacity: 0; transform: translateY(-9%) scale(1.3); } 9%, 100% { opacity: 1; transform: none; } }
-/* 03 collage. Small, it is the poster. Told large, it is the act. The five works are pasted
+/* 03 collage. Small, it is the poster. Told large, it is the act. The works are pasted
    down as sheets, one over the other, and then torn open from where the two people stood,
    white paper showing along the tear, until the poster is all there is */
 .sheet, .act { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; outline: var(--b) solid #000; box-shadow: calc(var(--u) * .7) calc(var(--u) * .7) 0 var(--yellow); }
@@ -181,7 +186,7 @@ mark { color: var(--hi-ink); background: linear-gradient(var(--hi), var(--hi)) n
 .act .paste { transform-box: fill-box; transform-origin: center; }
 [data-state="active"] .act .paste { animation: paste .6s var(--ease) both; animation-delay: calc(var(--k) * .42s + .35s); }
 @keyframes paste { from { opacity: 0; transform: translateY(-70%) rotate(-14deg) scale(1.15); } }
-[data-state="active"] .act .hole { animation: tear 1.8s cubic-bezier(.6, 0, .2, 1) both; animation-delay: calc(var(--j) * .3s + 2.9s); }
+[data-state="active"] .act .hole { animation: tear 1.8s cubic-bezier(.6, 0, .2, 1) both; animation-delay: calc(var(--j) * .3s + var(--n, 6) * .42s + .9s); }
 @keyframes tear { from { clip-path: var(--shut); } }
 /* 04 print. The card, turning from the poster on its front to the poses on its back */
 .card3d { position: absolute; inset: 3%; transform-style: preserve-3d; transform: rotateY(180deg); }
@@ -191,14 +196,26 @@ mark { color: var(--hi-ink); background: linear-gradient(var(--hi), var(--hi)) n
 @keyframes flip { 0%, 32% { transform: rotateY(0); } 44%, 88% { transform: rotateY(180deg); } 100% { transform: rotateY(360deg); } }
 
 /* where it runs, from a room down to a pocket */
-.devices { display: grid; grid-template-columns: 1.5fr 1.15fr .8fr; gap: calc(var(--u) * 5); align-items: end; margin-top: auto; }
+.devices { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 4); align-items: end; margin-top: auto; border-top: var(--b) solid var(--ink); padding-top: calc(var(--u) * 3); }
 
-.devices li { display: grid; gap: calc(var(--u) * 1.6); justify-items: center; }
-.devices svg { display: block; width: 100%; max-height: calc(var(--u) * 16); height: auto; overflow: visible; }
+.devices li { display: grid; gap: calc(var(--u) * 1.8); justify-items: start; }
+#access .also { font-size: calc(var(--u) * 3.8); font-weight: 700; letter-spacing: -.03em; } #access .also mark { background-position: 0 50%; background-size: 100% 100%; padding: .04em .14em; margin: 0 -.14em; }
+.devices svg { display: block; height: calc(var(--u) * 11.5); width: auto; max-width: 100%; overflow: visible; }
 .devices svg * { fill: none; stroke: var(--fg); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
 .devices svg .hot { stroke: var(--accent); } .devices svg .warm { stroke: var(--pink); }
 .devices b { font-size: calc(var(--u) * 3.4); letter-spacing: -.03em; line-height: 1; white-space: nowrap; }
 /* one model, two jobs */
+/* the funnel. From the whole collection down to what is torn. Each bar is narrower than the one above, and says how many are left */
+.funnel { display: grid; gap: calc(var(--u) * .9); }
+.funnel li { display: grid; grid-template-columns: calc(var(--u) * 40) 1fr; align-items: center; gap: calc(var(--u) * 3); }
+.funnel b { justify-self: center; width: var(--w); text-align: center; border: var(--b) solid var(--fg); padding: calc(var(--u) * .7) 0 calc(var(--u) * .6); font-size: calc(var(--u) * 4.6); line-height: 1; font-weight: 800; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.funnel span { font-size: calc(var(--u) * 2.6); font-weight: 500; letter-spacing: -.02em; line-height: 1.1; }
+.funnel li:last-child b { background: var(--yellow); border-color: var(--yellow); color: var(--ink); }
+.funnel li:last-child span { color: var(--yellow); font-weight: 700; }
+.what { max-width: calc(var(--u) * 36); font-size: calc(var(--u) * 2.7); line-height: 1.14; font-weight: 600; }
+#built .wordmark.mid { font-size: calc(var(--u) * 8.4); }
+#lewitt .say { font-size: calc(var(--u) * 4.6); } #lewitt .sub { font-size: calc(var(--u) * 3.3); line-height: 1.18; font-weight: 600; margin-top: calc(var(--u) * 1.4); }
+section > .decor.front { z-index: 2; } #lewitt .sub b { background: var(--yellow); padding: 0 .15em; font-weight: 700; }
 .jobs { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 5); align-items: start; }
 .job { display: grid; gap: calc(var(--u) * 1.2); border-top: var(--b) solid var(--fg); padding-top: calc(var(--u) * 1.8); }
 .job b { font-size: calc(var(--u) * 10.5); line-height: .9; font-weight: 800; letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
@@ -229,20 +246,43 @@ html:not(.js) #line, html:not(.js) #count { display: none; }
   [data-state="active"] .cyc > :first-child { opacity: 1; }
 }
 @media print { section { display: flex !important; position: relative !important; page-break-after: always; } #line, #count, #clock { display: none; } }
+
+/* ---- collage layer. Cut-outs from MoMA public-domain works, pasted flat at the edges
+   so nothing sits under a word. Hard edges, own tone, no glow or shadow. -------------- */
+section > .decor { width: 100%; margin: 0; }
+/* .corner and .seam are positioned already, and present.js prepends .corner to every
+   slide, so they must be left alone or the whole slide is pushed down */
+section > *:not(.decor):not(.corner):not(.seam) { position: relative; z-index: 1; }
+section > .corner { z-index: 2; }
+.decor { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.decor img { position: absolute; display: block; }
+/* a dotted rule running out from a small label to the margin */
+.kick.lead { display: flex; align-items: baseline; gap: calc(var(--u) * 1.4); }
+.kick.lead::after { content: ""; flex: 1; border-bottom: 1px dotted currentColor; opacity: .45; transform: translateY(-.25em); }
+/* a mat and hairline around an image */
+.plate { background: var(--paper); padding: calc(var(--u) * 1.6); outline: 1px solid rgba(17,17,17,.5); outline-offset: calc(var(--u) * .7); width: auto; }
+.plate img { display: block; width: 100%; height: auto; border: 0; box-shadow: none; transform: none; }
 </style>
 </head>
 <body>
 <main id="deck">
 
 <!-- 1. hello -->
-<section id="hello" class="center" aria-label="Hello">
-  <p class="pre">Hello, we're</p>
+<section id="hello" class="center" aria-label="Hello. Pose Modern, by Pete Cybriwsky and Gwen Goins">
   <h1 class="wordmark" data-title style="--d:.45s" tabindex="-1"></h1>
+  <ul class="team">
+    <li><b>Pete Cybriwsky</b><span>Creative tech</span></li>
+    <li><b>Gwen Goins</b><span>Collage</span></li>
+  </ul>
 </section>
 
 <!-- 2. MoMA's mission. Word for word from moma.org/about/mission-statement -->
 <section id="mission" aria-label="MoMA's mission">
-  <p class="kick" tabindex="-1">We started with MoMA's mission</p>
+  <div class="decor" aria-hidden="true">
+    <img src="accents/kuniyoshi-plant.png" style="left:-3%;top:22%;width:13%;transform:rotate(4deg)">
+    <img src="accents/kuniyoshi-bowl.png"  style="right:1%;bottom:-4%;width:22%;transform:rotate(-5deg)">
+  </div>
+  <p class="kick lead" tabindex="-1">We started with MoMA's mission</p>
   <blockquote class="say" cite="https://www.moma.org/about/mission-statement/">“The Museum of Modern Art <mark class="tell" style="--d:.9s">connects people</mark> from around the world to the art of our time.”</blockquote>
 </section>
 
@@ -258,7 +298,7 @@ html:not(.js) #line, html:not(.js) #count { display: none; }
 <section id="criteria" data-steps="3" aria-label="Our criteria">
   <p class="kick" tabindex="-1">So we set our own criteria</p>
   <ol class="beats" aria-live="polite">
-    <li class="beat"><b>Authorship</b><p>You make it. No two posters are the same.</p></li>
+    <li class="beat"><b>Authorship</b><p>You make it. No two are the same.</p></li>
     <li class="beat"><b>Impact</b><p>You move, and the work moves with you.</p></li>
     <li class="beat"><b><mark>Proof</mark></b><p>You leave with a record of your connection.</p></li>
   </ol>
@@ -266,33 +306,42 @@ html:not(.js) #line, html:not(.js) #count { display: none; }
 </section>
 
 <!-- 5. who we are -->
-<section id="us" class="split" aria-label="Who we are">
-  <div class="l ink"><p class="name" tabindex="-1">Pete Cybriwsky</p><p class="craft">Creative tech</p></div>
-  <div class="r"><p class="name">Gwen Goins</p><p class="craft ser">Collage</p></div>
-  <i class="seam" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M50 12v76M12 50h76"/></svg></i>
-</section>
 
 <!-- 6. the piece -->
 <section id="built" aria-label="The piece">
-  <p class="kick" tabindex="-1">So we built</p>
+  <div class="decor" aria-hidden="true">
+    <img src="accents/aubry-leaves.png" style="left:-7%;bottom:-17%;width:20%;transform:rotate(6deg)">
+    <img src="accents/klee-aphid.png"   style="right:1%;top:3%;width:9%;transform:rotate(-10deg)">
+  </div>
+  <p class="kick lead" tabindex="-1">So we built</p>
   <div class="two" style="grid-template-columns: 1fr 1.2fr">
     <div>
       <h2 class="wordmark mid" data-title style="--d:.3s"></h2>
+      <p class="sub what">A distributed collaging experience with MoMA's collection in the public domain.</p>
       <p class="tags"><span class="tag">In person</span><span class="tag">Online</span></p>
     </div>
-    <figure class="poster drop"><img src="present-poster.jpg" width="1500" height="1000" alt="A torn poster. Pencil drawn ice skaters by Max Beckmann show through holes torn in sepia street photographs."></figure>
+    <figure class="poster drop plate"><img src="present-poster.jpg" width="1500" height="1000" alt="A torn poster. Pencil drawn ice skaters by Max Beckmann show through holes torn in sepia street photographs."></figure>
   </div>
 </section>
 
 <!-- 7. LeWitt -->
 <section id="lewitt" aria-label="Sol LeWitt">
+  <div class="decor" aria-hidden="true">
+    <img src="accents/popova.png" style="left:-3%;bottom:-9%;width:8.5%;transform:rotate(7deg)">
+  </div>
   <p class="kick" tabindex="-1">Guided by Sol LeWitt</p>
   <div class="two" style="grid-template-columns: 1.2fr 1fr">
     <div>
       <blockquote class="say">“The idea becomes a machine that makes the art.”</blockquote>
       <p class="cite">Sol LeWitt, 1967</p>
+      <p class="sub">He distributed authorship with instructions. <b>We distribute it with collage.</b></p>
     </div>
     <svg class="walls" id="walls" viewBox="0 0 420 420" aria-hidden="true"></svg>
+  </div>
+  <!-- set beside the lines, never over them. Two plant studies by Karl Blossfeldt, both in the public domain -->
+  <div class="decor front" aria-hidden="true">
+    <img src="accents/blossfeldt-horsetail.png" style="right:1.6%;top:23%;width:3.3%;transform:rotate(3deg)">
+    <img src="accents/blossfeldt-acanthus.png"  style="right:0.9%;bottom:8%;width:5.6%;transform:rotate(-4deg)">
   </div>
 </section>
 
@@ -309,51 +358,28 @@ html:not(.js) #line, html:not(.js) #count { display: none; }
     <li class="step"><h3 tabindex="-1"><b>01</b>Engage</h3><div class="body"><div class="gfx" id="gEngage"></div></div></li>
     <li class="step"><h3><b>02</b>Capture</h3><div class="body"><div class="gfx capture" id="gCapture"></div></div></li>
     <li class="step"><h3><b>03</b>Collage</h3><div class="body"><div class="gfx collage" id="gCollage"><img class="sheet" src="present-poster.jpg" alt="The five works torn into one poster."></div></div></li>
-    <li class="step"><h3><b>04</b>Print</h3><div class="body"><div class="gfx"><div class="card3d"><img src="present-poster.jpg" alt="The front of the postcard, the poster."><img src="present-back.jpg" alt="The back of the postcard, each pose beside the work it matched."></div></div></div></li>
+    <li class="step"><h3><b>04</b>Print</h3><div class="body"><div class="gfx"><div class="card3d"><img src="present-poster.jpg" alt="The front of the postcard, the poster."><img src="present-back.jpg" alt="The back of the postcard. Each pose beside the work it matched, and a sixth cell with two lines to sign."></div></div></div></li>
   </ol>
   <div class="caps" aria-live="polite">
     <p>Two people connect for ten seconds.</p>
     <p>The machine reads each pose and finds the work in MoMA's collection that stands the same way.</p>
-    <p>It tears those five works into one poster.</p>
-    <p>You both leave with a postcard. The poster on the front, your poses on the back.</p>
+    <p>It tears those <span data-snaps>five</span> works into one poster.</p>
+    <p>You both sign it and take a postcard home. The poster on the front, your poses on the back.</p>
     <p>Ten seconds in. A record of your connection out.</p>
   </div>
 </section>
 
 <!-- 10. access. The web version is part of the piece, not an afterthought -->
-<section id="access" aria-label="Beyond the museum's walls">
-  <p class="kick" tabindex="-1">Not an afterthought</p>
-  <h2 class="say" style="font-size: calc(var(--u) * 6.4)">Built to reach <mark>beyond the museum's walls.</mark></h2>
+<section id="access" aria-label="The experience extends beyond the museum's walls">
+  <p class="kick" tabindex="-1">The experience extends</p>
+  <h2 class="say" style="font-size: calc(var(--u) * 6); white-space: nowrap">Beyond the museum's walls.</h2>
+  <p class="sub also"><mark>Accessibility</mark> is not an afterthought.</p>
   <ol class="devices">
     <li><svg viewBox="0 0 300 170" aria-hidden="true"><rect x="6" y="6" width="288" height="158" pathLength="1"/><rect class="hot" x="96" y="30" width="108" height="66" pathLength="1"/><circle class="warm" cx="118" cy="112" r="9" pathLength="1"/><path class="warm" d="M118 121v26M104 132h28M118 147l-9 17M118 147l9 17" pathLength="1"/><circle class="warm" cx="182" cy="112" r="9" pathLength="1"/><path class="warm" d="M182 121v26M168 132h28M182 147l-9 17M182 147l9 17" pathLength="1"/></svg><b>In the gallery</b></li>
     <li><svg viewBox="0 0 230 150" aria-hidden="true"><rect x="30" y="8" width="170" height="112" rx="6" pathLength="1"/><path d="M6 142h218l-22-22H28z" pathLength="1"/><circle class="hot" cx="115" cy="20" r="3.5" pathLength="1"/></svg><b>On any webcam</b></li>
     <li><svg viewBox="0 0 110 150" aria-hidden="true"><rect x="22" y="6" width="66" height="138" rx="12" pathLength="1"/><circle class="hot" cx="55" cy="20" r="3.5" pathLength="1"/></svg><b>On your phone</b></li>
   </ol>
 </section>
-<section id="model" class="dark" aria-label="One pose model, two jobs">
-  <p class="kick" tabindex="-1">One pose model, two jobs</p>
-  <div class="jobs">
-    <div class="job"><b>Live</b><span>on you, in your browser</span></div>
-    <div class="job"><b data-count="96016">96,016</b><span>works, scanned ahead of time</span></div>
-  </div>
-  <p class="sub foot">Claude read <b data-count="38834">38,834</b> of them before anyone stepped up.</p>
-</section>
-
-<!-- 11. back to the mission -->
-<section id="circle" class="sun" aria-label="Back to the mission">
-  <p class="kick" tabindex="-1">Back to MoMA's mission</p>
-  <h2 class="shout" style="font-size: calc(var(--u) * 10)">Access <em>is</em> connection.</h2>
-  <p class="say foot" style="font-size: calc(var(--u) * 3.8)">“…connects <mark class="tell" style="--d:.9s">people from around the world</mark> to the art of our time.”</p>
-</section>
-
-<!-- 12. thank you -->
-<section id="thanks" class="center" aria-label="Thank you">
-  <h2 class="wordmark" data-title style="font-size: calc(var(--u) * 12)" tabindex="-1"></h2>
-  <p class="pre">Thank you.</p>
-  <p class="url">pcybriwsky.github.io/pose-collage-demo</p>
-</section>
-
-<!-- after the last beat. The piece itself, with two stand in figures and no camera -->
 <section id="demo" class="dark" aria-label="The live demo">
   <div id="screen">
     <iframe id="live" title="The piece, running with two stand in figures and no camera"></iframe>
@@ -367,6 +393,38 @@ html:not(.js) #line, html:not(.js) #count { display: none; }
     <span class="gap" id="link"></span>
   </nav>
 </section>
+<section id="model" class="dark" aria-label="One pose model, from the collection to the collage">
+  <p class="kick" tabindex="-1">One pose model, from collection to collage</p>
+  <ol class="funnel">
+    <li style="--w:100%"><b data-count="161039">161,039</b><span>works in MoMA's collection</span></li>
+    <li style="--w:80%"><b data-count="96016">96,016</b><span>have an image. The pose model scanned every one</span></li>
+    <li style="--w:60%"><b data-count="38834">38,834</b><span>have bodies or shapes to match. Claude read each</span></li>
+    <li style="--w:42%"><b>4,600</b><span>are public domain and fit to tear</span></li>
+  </ol>
+  <p class="sub foot" style="font-size: calc(var(--u) * 2.9)">The same model runs <b>live on you</b>, in a gallery or a browser.</p>
+</section>
+<section id="circle" class="sun" aria-label="Back to the mission">
+  <p class="kick" tabindex="-1">Back to MoMA's mission</p>
+  <h2 class="shout" style="font-size: calc(var(--u) * 10)">Access <em>is</em> connection.</h2>
+  <p class="say foot" style="font-size: calc(var(--u) * 3.8)">“…connects <mark class="tell" style="--d:.9s">people from around the world</mark> to the art of our time.”</p>
+</section>
+
+<!-- 11. back to the mission -->
+
+<!-- 12. thank you -->
+<section id="thanks" class="center" aria-label="Thank you">
+  <div class="decor" aria-hidden="true">
+    <img src="accents/kuniyoshi-plant.png"     style="left:4%;top:7%;width:13%;transform:rotate(-4deg)">
+    <img src="accents/blossfeldt-acanthus.png" style="right:6%;top:6%;width:10%;transform:rotate(6deg)">
+    <img src="accents/kuniyoshi-bowl.png"      style="right:3%;bottom:9%;width:17%;transform:rotate(-3deg)">
+    <img src="accents/aubry-leaves.png"        style="left:-3%;bottom:-11%;width:18%;transform:rotate(8deg)">
+  </div>
+  <h2 class="wordmark" data-title style="font-size: calc(var(--u) * 12)" tabindex="-1"></h2>
+  <p class="pre">Thank you.</p>
+  <p class="url">pcybriwsky.github.io/pose-collage-demo</p>
+</section>
+
+<!-- after the last beat. The piece itself, with two stand in figures and no camera -->
 
 </main>
 <i id="line" aria-hidden="true"></i>

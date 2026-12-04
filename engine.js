@@ -1,7 +1,8 @@
 // The engine. Everything between a camera and a finished encounter, with no page around it.
 //
 // It opens the camera, finds the two people, matches how they stand to works in the
-// collection, shows which work is up, and over ten seconds catches six of them. The web
+// collection, shows which work is up, waits for the two to touch, and then over ten seconds
+// catches a handful of poses (SNAPS in piece.js). The web
 // page and the installation both run this, so the rule for what is matched and what is
 // caught lives here and nowhere else. The page listens.
 //
@@ -13,15 +14,27 @@
 //   people(people, info)   every frame. info is { mirrored, size: [w, h], merged }
 //   work(hit)              the work on the wall changed. null when nobody is there
 //   pose(msg)              the visitors' figures moved onto that work, for the projector
-//   phase(name, info)      wait, ready, rec, made. info.hint is a line for the visitors
+//   phase(name, info)      wait (nobody yet), ready (both here, not touching), rec, made. info.hint is a line for the visitors
+//   connect(f, touching)   before the poses. Whether the two are touching, and how far through the hold they are, 0 to 1
+//   beat(b)                during the ten seconds. { shot, of, taken }. taken is true for the moment a pose is being taken
 //   progress(f)            0 to 1 through the ten seconds
 //   snap(snap, i)          one snapshot was caught
 //   done(snaps)            all of them. The page makes the collage
 //   left()                 after a finished encounter, everyone has walked away
 //   status(text)           trouble worth showing
-import { buildIndex, match, classifyGesture, bodyFrame, pairGeometry, mirrorPerson, KP_CONF } from "./matcher.js?v=1796341641";
-import { createDetector } from "./detect.js?v=1796341641";
-import { SNAPS, EVERY } from "./piece.js?v=1796341641";
+import { buildIndex, match, classifyGesture, bodyFrame, pairGeometry, mirrorPerson, KP_CONF } from "./matcher.js?v=1796401140";
+import { createDetector } from "./detect.js?v=1796401140";
+import { SNAPS, EVERY, HOLD, PAUSE } from "./piece.js?v=1796401140";
+
+// One pose model for the page, however many times the camera is started. Loading two at once breaks the
+// first, and one is all that is ever needed. Only one picture is read at a time, whoever asks.
+const models = new Map();
+let reading = Promise.resolve();
+function poseModel(model, backend) {
+  const k = `${model}|${backend}`;
+  if (!models.has(k)) models.set(k, createDetector("yolo", { model, backend }).catch(err => { models.delete(k); throw err; }));
+  return models.get(k);
+}
 
 export async function loadCollection(base = "data/") {
   const get = (name, as = "json") => fetch(base + name).then(r => r.ok ? r[as]() : null).catch(() => null);
@@ -43,6 +56,38 @@ const SUITS = {
 };
 const DWELL = 420, MIN_HOLD = 1100, MARGIN = 0.14;       // the wall changes only when a better work has stayed better for a moment
 const MERGE_DIST = 1.7, MERGE_MAX_MS = 20000;
+
+// ---- touching -------------------------------------------------------------------
+// The camera gives points on each body and no depth, so touch is an estimate. Two people count
+// as touching when a hand of one is near a hand, an arm or the body of the other, or when they
+// stand pressed together. Distances are in body lengths (shoulder to hip, about half a meter),
+// so it works the same near the camera and far from it. Standing apart is never enough.
+const NEAR_HAND = 0.38, NEAR_BODY = 0.42, PRESSED = 1.05;
+export function touching(people) {
+  if (people.length < 2) return false;
+  const [a, b] = people, fa = bodyFrame(a), fb = bodyFrame(b);
+  if (!fa || !fb) return false;
+  const S = (fa.s + fb.s) / 2, at = (p, i) => p[i * 3 + 2] >= 0.3 ? [p[i * 3], p[i * 3 + 1]] : null, d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  if (Math.hypot(fa.cx - fb.cx, fa.cy - fb.cy) / S < PRESSED) return true;
+  for (const [p, q] of [[a, b], [b, a]]) for (const w of [9, 10]) {
+    const hand = at(p, w), reach = hand || at(p, w - 2);     // an arm round someone hides the hand, so the elbow stands in for it
+    if (!reach) continue;
+    if (hand) for (const j of [9, 10]) { const o = at(q, j); if (o && d(hand, o) / S < NEAR_HAND) return true; }
+    for (const j of hand ? [5, 6, 7, 8, 11, 12] : [5, 6, 11, 12]) { const o = at(q, j); if (o && d(reach, o) / S < NEAR_BODY) return true; }
+  }
+  return false;
+}
+// One person, connecting with the work on the screen. An arm held out to the side or raised above the shoulder.
+export function reaching(p) {
+  const f = bodyFrame(p);
+  if (!f) return false;
+  for (const w of [9, 10]) {
+    if (p[w * 3 + 2] < 0.3) continue;
+    const out = Math.abs(p[w * 3] - f.sx) / f.s, up = (f.sy - p[w * 3 + 1]) / f.s;
+    if ((out > 0.95 && up > -0.6) || up > 0.25) return true;
+  }
+  return false;
+}
 
 // The visitors' own skeletons moved onto the bodies in a work, in the work's pixels, so they
 // can be drawn there. Each person takes the place and size of one figure and keeps their own
@@ -72,11 +117,32 @@ export function landed(people, hit) {
   return out;
 }
 
+// The subject of a work, as a box in the picture from 0 to 1. The two largest figures the pose
+// model found in it, or for a work with no people the box round its object. The collage uses it
+// to keep the subject in view when a sheet is torn.
+export function focusOf(w) {
+  if (w.box) return w.box.map(v => +(+v).toFixed(3));
+  const figs = (w.figs || []).map(f => ({ f, fr: bodyFrame(f) })).filter(o => o.fr).sort((a, b) => b.fr.s - a.fr.s).slice(0, 2);
+  if (!figs.length) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const { f, fr } of figs) for (let j = 0; j < 17; j++) if (f[j * 3 + 2] >= KP_CONF) {
+    x0 = Math.min(x0, f[j * 3] - 0.35 * fr.s); x1 = Math.max(x1, f[j * 3] + 0.35 * fr.s); y0 = Math.min(y0, f[j * 3 + 1] - 0.45 * fr.s); y1 = Math.max(y1, f[j * 3 + 1] + 0.35 * fr.s);
+  }
+  const c = v => +Math.min(1, Math.max(0, v)).toFixed(3);
+  return [c(x0 / w.w), c(y0 / w.h), c(x1 / w.w), c(y1 / w.h)];
+}
+
 // ---- two stand in people, for trying the piece with no camera ---------------------
 const SIM_W = 1280, SIM_H = 720;
-const SIM_KEYS = [[0, 6.5, 8, 5, 8, 5, 0], [4, 6.5, 8, 5, 8, 5, 0], [5, 6.2, 8, 5, 150, 180, 1], [8, 6.2, 8, 5, 150, 180, 1], [9, 4.2, 60, 75, 8, 5, 0], [11, 3.6, 82, 88, 8, 5, 0],
-  [12.5, 2.56, 40, 85, 8, 5, 0], [16, 2.56, 40, 85, 8, 5, 0], [17.5, 0.75, 55, 110, -25, -80, 0], [22, 0.75, 55, 110, -25, -80, 0], [24, 3.5, 30, 30, 8, 5, 0], [26, 6.5, 8, 5, 8, 5, 0]];
-function simPerson(cx, ground, u, side, inU, inF, outU, outF) {
+// What the stand-ins do, as moments in a half minute that repeats. Each is [second, how far apart, inner arm
+// (upper, fore), outer arm (upper, fore), waving]. They walk up and shake hands, which starts the piece, and then
+// hold one pose for each count of the photo booth. A handshake, a hug, a wave, a reach, arms out, and a high five.
+const SIM_LOOP = 30;
+// (These moments are timed to the ten seconds in piece.js. A touch at about 4.3 s, then a pose taken at about 6.8, 8.5, 10.2, 11.8, 13.5 and 15.2 s.)
+const SIM_KEYS = [[0, 6.5, 8, 5, 8, 5, 0], [2, 6.5, 8, 5, 8, 5, 0], [4.5, 2.56, 40, 85, 8, 5, 0], [7.3, 2.56, 40, 85, 8, 5, 0], [8.1, 0.75, 55, 110, -25, -80, 0], [8.95, 0.75, 55, 110, -25, -80, 0],
+  [9.75, 3.6, 30, 30, 150, 180, 1], [10.65, 3.6, 30, 30, 150, 180, 1], [11.4, 4.2, 60, 75, 8, 5, 0], [12.3, 4.2, 60, 75, 8, 5, 0], [13.05, 3.0, 95, 95, 30, 20, 0], [13.95, 3.0, 95, 95, 30, 20, 0],
+  [14.7, 1.9, 130, 170, 20, 10, 0], [16.2, 1.9, 130, 170, 20, 10, 0], [18.5, 4, 30, 30, 8, 5, 0], [20.5, 6.5, 8, 5, 8, 5, 0], [30, 6.5, 8, 5, 8, 5, 0]];
+export function simPerson(cx, ground, u, side, inU, inF, outU, outF) {
   const p = new Float32Array(51), set = (i, x, y) => { p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = 0.95; };
   const hipY = ground - 1.7 * u, shY = hipY - u, rad = d => d * Math.PI / 180;
   set(0, cx, shY - 0.42 * u);
@@ -96,7 +162,7 @@ function simPerson(cx, ground, u, side, inU, inF, outU, outF) {
   return p;
 }
 function simPose(tSec) {
-  const t = tSec % 26;
+  const t = tSec % SIM_LOOP;
   let i = 0; while (i + 1 < SIM_KEYS.length && SIM_KEYS[i + 1][0] <= t) i++;
   const a = SIM_KEYS[i], b = SIM_KEYS[Math.min(i + 1, SIM_KEYS.length - 1)];
   let f = b[0] > a[0] ? (t - a[0]) / (b[0] - a[0]) : 0; f = f * f * (3 - 2 * f);
@@ -117,7 +183,8 @@ export class Engine {
     this.smooth = []; this.merge = null; this.hits = []; this.lastSeen = 0; this.lastMatch = 0;
     this.lit = { cur: null, since: 0, cand: null, candSince: 0, kind: 0 };
     this.recent = new Map(); this.recentSeries = new Map(); this.spent = new Map();
-    this.phase = "wait"; this.snaps = []; this.taken = new Set(); this.ready = 0; this.next = 0; this.t0 = 0; this.seen = 0;
+    this.phase = "wait"; this.snaps = []; this.taken = new Set(); this.t0 = 0; this.seen = 0;
+    this.touchAt = 0; this.touchSeen = 0; this.goNow = false; this.goAt = 0; this.goSet = 0; this.loose = false; this.shotAt = 0; this.next = 0; this.dead = false; this.lastTick = 0; this.beatKey = ""; this.pausing = false; this.simT0 = null;
   }
   emit(name, ...a) { const f = this.on[name]; if (f) try { f(...a); } catch (e) { console.error(e); } }
   said(id) { return (this.claude && this.claude.works[id]) || null; }      // [line, connection, people, unfit]
@@ -134,6 +201,7 @@ export class Engine {
   async openCamera(deviceId) {
     const size = { width: { ideal: 1280 }, height: { ideal: 720 } }, v = this.video;
     const stream = await navigator.mediaDevices.getUserMedia({ video: deviceId ? { ...size, deviceId: { exact: deviceId } } : { ...size, facingMode: "user" }, audio: false });
+    if (this.dead) { stream.getTracks().forEach(t => t.stop()); throw new Error('stopped while the camera was opening'); }      // the visitor went back before the camera answered
     if (v.srcObject) v.srcObject.getTracks().forEach(t => t.stop());
     v.srcObject = stream; this.mirrored = true;
     await v.play();
@@ -157,14 +225,31 @@ export class Engine {
       let saved = null; try { saved = localStorage.getItem("gesture.cam"); } catch { /* private window */ }
       const pick = cam ? this.cams.find(d => d.label.toLowerCase().includes(cam.toLowerCase())) : this.cams.find(d => d.label && d.label === saved);
       if (pick && pick.deviceId !== this.camId) await this.openCamera(pick.deviceId).catch(() => {});
-      this.detector = await createDetector("yolo", { model: this.model, backend: this.backend });
+      const det = await poseModel(this.model, this.backend);
+      if (this.dead) throw new Error('stopped while the pose model was loading');
+      this.detector = det;
       this.pump();
     }
+    if (this.dead) throw new Error('stopped');
+    this.running = true;
+    requestAnimationFrame(t => this.tick(t));
+  }
+  // Let go of the camera and keep the pose model. The page does this as soon as the poses are taken,
+  // so no camera light stays on beside a finished card. wake() opens the camera again for another go.
+  rest() {
+    this.running = false; this.latest = null; this.lastTick = 0;
+    const v = this.video;
+    if (v && v.srcObject) { v.srcObject.getTracks().forEach(t => t.stop()); v.srcObject = null; }
+  }
+  async wake() {
+    if (this.running || this.dead) return;
+    if (!this.sim) await this.openCamera(this.camId);
+    if (this.dead) return;
     this.running = true;
     requestAnimationFrame(t => this.tick(t));
   }
   stop() {
-    this.running = false; this.detector = null;
+    this.dead = true; this.running = false; this.detector = null;
     const v = this.video;
     if (v && v.srcObject) { v.srcObject.getTracks().forEach(t => t.stop()); v.srcObject = null; }
   }
@@ -175,7 +260,12 @@ export class Engine {
       const v = this.video;
       if (!this.running || !v.videoWidth || v.readyState < 2 || v.currentTime === this.lastVideoTime) continue;
       this.lastVideoTime = v.currentTime;
-      try { this.latest = await this.detector.detect(v, v.videoWidth, v.videoHeight); }
+      try {
+        const run = reading.then(() => this.detector ? this.detector.detect(v, v.videoWidth, v.videoHeight) : null);
+        reading = run.catch(() => {});
+        const got = await run;
+        if (got && this.detector) this.latest = got;
+      }
       catch (e) { this.emit("status", `Pose detection failed. ${e.message || e}`); await new Promise(r => setTimeout(r, 1500)); }
     }
   }
@@ -259,74 +349,116 @@ export class Engine {
     else L.cand = null;
   }
 
-  // ---- the ten seconds --------------------------------------------------------------
+  // ---- touch to begin, then the poses -------------------------------------------------
   setPhase(name, hint = null) { this.phase = name; this.emit("phase", name, { hint }); }
   // Start over. The page calls this when the visitors ask for another go.
   again(hint = null) {
-    this.snaps = []; this.taken = new Set(); this.ready = 0;
-    this.emit("progress", 0);
+    this.snaps = []; this.taken = new Set(); this.touchAt = 0; this.goNow = false; this.goAt = 0; this.loose = false; this.pausing = false; this.beatKey = ""; this.simT0 = null;
+    this.emit("progress", 0); this.emit("connect", 0, false);
     this.setPhase("wait", hint);
   }
+  // Begin without touching. The camera cannot always see a touch, so the page offers a button. Two people
+  // standing very close can also read as one body from the start. If the button has been pressed and one
+  // body is all the camera can make out for a moment, the poses go ahead with that one body.
+  // It stays armed for six seconds. After that a passer-by cannot set it off.
+  go() { this.goNow = true; this.goAt = 0; this.goSet = performance.now(); }
   pose(people) {
     // what the visitors see is a mirror, so what is kept is the mirrored pose
     const W = this.size()[0];
     return people.map(p => Array.from(p, (v, i) => Math.round((this.mirrored && i % 3 === 0 ? W - v : v) * 10) / 10));
   }
-  capture(people, now) {
+  beat(shot, taken) {
+    const key = `${shot}.${taken}`;
+    if (key !== this.beatKey) { this.beatKey = key; this.emit("beat", { shot, of: SNAPS, taken }); }
+  }
+  capture(people, now, merged = false) {
     if (this.phase === "made") {
       if (people.length) this.seen = now; else if (now - this.seen > 3000) { this.seen = now; this.emit("left"); }
       return;
     }
-    if (people.length !== 2) {
-      this.ready = 0;
-      if (this.phase === "rec" && now - this.seen > 1200) this.again("Lost one of you. Step back in to start again.");
-      else if (this.phase === "ready") this.setPhase("wait");
+    if (this.goNow && this.phase !== "rec" && now - this.goSet > 6000) { this.goNow = false; this.goAt = 0; this.loose = false; this.setPhase(this.phase); }
+    if (this.goNow && !this.loose && people.length === 1 && this.phase !== "rec") {
+      if (!this.goAt) this.goAt = now; else if (now - this.goAt > 1200) this.loose = true;
+    }
+    if (this.loose ? people.length < 1 : people.length !== 2) {
+      if (this.phase === "rec") { if (now - this.seen > 1500) this.again(this.solo ? "Lost you. Step back in to start again." : "Lost one of you. Step back in to start again."); }
+      else { if (this.phase === "ready") this.setPhase("wait"); if (this.touchAt) { this.touchAt = 0; this.emit("connect", 0, false); } }
       return;
     }
     this.seen = now;
-    if (this.phase === "wait" || this.phase === "ready") {
-      if (!this.ready) { this.ready = now; this.setPhase("ready", "Hold on."); }
-      if (now - this.ready > 700 && this.hits.length) { this.snaps = []; this.taken = new Set(); this.t0 = now; this.next = now + EVERY; this.setPhase("rec"); }
+    if (this.phase !== "rec") {
+      if (this.phase === "wait") this.setPhase("ready");
+      // two bodies that have run into one detection are a hug, which is as touching as it gets
+      // one person and a mirror twin always overlap in the middle, so alone it is the reach that counts
+      if (this.solo ? reaching(people[0]) : merged || touching(people)) { this.touchSeen = now; if (!this.touchAt) this.touchAt = now; }
+      else if (this.touchAt && now - this.touchSeen > 250) this.touchAt = 0;      // a flicker in the points does not break the hold
+      const f = this.touchAt ? Math.min(1, (now - this.touchAt) / HOLD) : 0;
+      this.emit("connect", f, !!this.touchAt);
+      if ((f >= 1 || this.goNow) && this.hits.length) {
+        this.snaps = []; this.taken = new Set(); this.goNow = false; this.pausing = false; this.t0 = now; this.next = now + EVERY;
+        this.setPhase("rec"); this.beat(0, false);
+      }
       return;
     }
-    this.emit("progress", Math.min(1, (now - this.t0) / (SNAPS * EVERY)));
-    if (now < this.next) return;
+    // The ten seconds. SNAPS times a pose is taken, and the picture stops for a moment each time so it is plain which
+    const i = this.snaps.length - (this.pausing ? 1 : 0);
+    this.emit("progress", Math.min(1, Math.max(0, (now - this.t0) / (SNAPS * EVERY))));
+    if (this.pausing) {
+      if (now - this.shotAt < PAUSE) return;
+      this.pausing = false;
+      if (this.snaps.length < SNAPS) return this.beat(this.snaps.length, false);
+      for (const wi of this.taken) this.spent.set(wi, 1);
+      while (this.spent.size > 400) this.spent.delete(this.spent.keys().next().value);
+      this.emit("progress", 1);
+      this.setPhase("made");
+      this.emit("done", this.snaps);
+      return;
+    }
+    if (now < this.next) return this.beat(i, false);
     this.next = Math.max(this.next + EVERY, now + EVERY / 2);
-    // the work on the wall right now is the one that is caught, so what people saw is what they get
-    const used = new Set(this.snaps.map(sn => sn.work && sn.work.id)), cur = this.lit.cur;
-    const hit = (cur && !used.has(cur.work.id) ? cur : null) || this.hits.find(h => !used.has(h.work.id)) || this.hits[0];
+    this.shotAt = now;
+    // The pose is matched afresh at the moment it is taken, with none of the wall's usual waiting, and that
+    // work goes up and stays up through the pause. So the work that is kept is the one nearest to the pose
+    // that is kept, and what people see in the pause is what they get.
+    const used = new Set(this.snaps.map(sn => sn.work && sn.work.id));
+    const res = match(this.index, people, 8, { filter: w => this.keep(w), penalty: this.penalty(people, now), only: this.only });
+    if (res.hits.length) this.hits = res.hits;
+    const hit = this.hits.find(h => !used.has(h.work.id)) || this.hits[0];
+    if (hit && (!this.lit.cur || this.lit.cur.wi !== hit.wi)) this.show(hit, now);
     const w = hit && hit.work;
     if (hit) this.taken.add(hit.wi);
     const snap = { t: Math.round(now - this.t0), people: this.pose(people),
-      work: w ? { id: w.id, title: w.title, artist: w.artist, date: w.date, credit: w.credit, img: w.img, line: this.lineOf(w.id) } : null };
+      work: w ? { id: w.id, title: w.title, artist: w.artist, date: w.date, credit: w.credit, img: w.img, line: this.lineOf(w.id), focus: focusOf(w), obj: w.box ? 1 : 0, photo: w.cls === "Photograph" ? 1 : 0 } : null };
     this.snaps.push(snap);
+    this.pausing = true;
+    this.beat(i, true);
     this.emit("snap", snap, this.snaps.length - 1);
-    if (this.snaps.length < SNAPS) return;
-    for (const wi of this.taken) this.spent.set(wi, 1);
-    while (this.spent.size > 400) this.spent.delete(this.spent.keys().next().value);
-    this.emit("progress", 1);
-    this.setPhase("made");
-    this.emit("done", this.snaps);
   }
 
   tick(now) {
     if (!this.running) return;
     requestAnimationFrame(t => this.tick(t));
-    let raw = this.sim ? simPose(now / 1000) : this.latest;
+    // A browser stops these calls while the tab is hidden. On coming back every clock is moved on by the
+    // time missed, so a count is never skipped and a pose is never taken unannounced.
+    const gap = this.lastTick ? now - this.lastTick : 0; this.lastTick = now;
+    if (gap > 1000) for (const k of ["t0", "shotAt", "next", "seen", "touchAt", "touchSeen", "goAt", "goSet", "lastSeen"]) if (this[k]) this[k] += gap;
+    // the stand-ins begin a little before they walk up and shake hands, so the piece starts by itself after a few seconds
+    if (this.sim && this.simT0 === null) this.simT0 = now;
+    let raw = this.sim ? simPose((now - this.simT0) / 1000 + 1.2) : this.latest;
     if (!raw) return;
     if (this.solo) raw = this.mirrorTwin(raw, this.size()[0]);
     let people = this.smoothPeople(raw), merged;
     this.emit("people", people, { mirrored: this.mirrored, size: this.size() });
     if (people.length) this.lastSeen = now;
     ({ people, merged } = this.holdMerged(people, now));
-    this.capture(people, now);
+    this.capture(people, now, merged);
     if (!people.length) {
       if (now - this.lastSeen > 1500 && this.lit.cur) { this.lit.cur = null; this.emit("work", null); }
       return;
     }
     if (now - this.lastMatch < 80) return;
     this.lastMatch = now;
-    if (this.phase !== "made") {
+    if (this.phase !== "made" && !this.pausing) {      // while a pose is being taken the wall holds still, so the work that was caught stays up
       this.updateWall(people, now);
       const hit = this.lit.cur;
       if (hit) this.emit("pose", { id: hit.work.id, w: hit.work.w, h: hit.work.h, figs: landed(people, hit) });

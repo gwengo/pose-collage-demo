@@ -16,251 +16,273 @@
   modules (piece.js, engine.js, collage.js, card.js), so the rule, the collage and the card
   are each written once.
 
-  The look borrows from postmodern graphic design. A serif italic set against a heavy
-  grotesque, flat shapes and patterns, hard offset shadows, labels a little off level.
-  All of that stays in the trim. Reading text is black on paper, the shapes sit behind
-  and beside the words and are hidden from screen readers, everything works from the
-  keyboard, and motion stops for people who ask for less of it. ?look=plain takes it off.
+  The look is a museum wall with a little postmodern play on it. Off-white, black and one
+  sans around the art, and the play kept to the headline, the saw edge, the yellow button
+  and three shapes cut from the archive on the first screen. Everything works from the keyboard, and motion
+  stops for people who ask for less of it. ?look=plain takes the play off.
 
   ?install=1   the installation. Tells the projector view what to show, saves a card for
                printing after every encounter, and clears when the visitors walk away
   ?local=1     read artwork from cache/img on this machine
   ?solo=1      one person and a mirror twin        ?works=objects  only works with no people in them
   ?cam=iphone  open the camera with this word in its name
-  ?sim=1       two stand in people, no camera      ?auto=1  skip the first screen
+  ?sim=1       two stand-in people, no camera      ?auto=1  skip the first screen
 -->
 <style>
-:root { --paper: #f4f2ee; --ink: #111; --soft: #5a564f; --line: #d8d4cc; --cobalt: #244ec4; --yellow: #ffd400; --pink: #ff5fa2;
-  --sans: "Helvetica Neue", Helvetica, Arial, sans-serif; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --serif: Didot, "Bodoni 72", "Bodoni MT", "Playfair Display", Georgia, "Times New Roman", serif; }
+/* The frame stays quiet so the art can be loud. White space, one sans, black on off-white.
+   The play is kept to a few places. The headline in two voices, the saw edge under the
+   header, the yellow main button with its hard shadow, and three shapes cut from the archive on the first screen. */
+:root { --paper: #f8f8f6; --ink: #111; --soft: #55534e; --line: #d9d8d3; --cobalt: #244ec4; --yellow: #ffd400;
+  --sans: "Helvetica Neue", Helvetica, Arial, sans-serif; --serif: Didot, "Bodoni 72", "Bodoni MT", "Playfair Display", Georgia, "Times New Roman", serif;
+  --side: clamp(16px, 3.4vw, 56px); }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 16px; -webkit-font-smoothing: antialiased; }
-body { display: flex; flex-direction: column; min-height: 100%; overflow-x: hidden; }
-button { font: inherit; color: inherit; background: var(--paper); border: 2px solid var(--ink); padding: .75em 1.15em; min-height: 44px; cursor: pointer; border-radius: 0; }
+html, body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
+body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; overflow-x: hidden; }
+button { font: inherit; font-weight: 500; color: inherit; background: transparent; border: 1.5px solid var(--ink); padding: .6em 1.05em; min-height: 44px; cursor: pointer; border-radius: 0; }
 button:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
-button.main { background: var(--ink); color: var(--paper); }
-button:disabled { opacity: .45; cursor: default; }
+button.main { font-weight: 700; background: var(--yellow); color: var(--ink); border-width: 2px; box-shadow: 4px 4px 0 var(--ink); transition: transform .08s, box-shadow .08s; }
+button.main:hover:not(:disabled), button.main:active:not(:disabled) { background: var(--yellow); color: var(--ink); transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+button.quiet { border-color: transparent; text-decoration: underline; text-underline-offset: 3px; padding-left: .3em; padding-right: .3em; } button.quiet:hover:not(:disabled) { background: transparent; color: var(--cobalt); }
+button:disabled { cursor: default; } button.main:disabled { background: transparent; border-color: var(--soft); color: var(--soft); box-shadow: none; }
 :focus-visible { outline: 3px solid var(--cobalt); outline-offset: 3px; }
-a { color: var(--ink); }
-.mono { font-family: var(--mono); font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--soft); }
+a { color: var(--ink); text-underline-offset: 3px; } a:hover { color: var(--cobalt); }
+[hidden] { display: none !important; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-header { display: flex; justify-content: space-between; align-items: baseline; gap: 2em; padding: 18px 28px 14px; border-bottom: 2px solid var(--ink); position: relative; z-index: 2; background: var(--paper); }
-header b { font-size: 18px; letter-spacing: -.01em; } #home { text-decoration: none; }
-header nav { display: flex; gap: 1.3em; font-weight: 600; } header nav a[aria-current] { text-decoration-thickness: 3px; text-decoration-color: var(--yellow); }
-/* where you are. Three steps, the one you are on marked by more than its color */
-#steps { list-style: none; display: flex; gap: .4em; margin: 0; padding: 0; counter-reset: st; font: 13px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--soft); }
-#steps li { counter-increment: st; padding: .35em .7em; border: 1.5px solid transparent; }
-#steps li::before { content: counter(st) " "; } #steps li + li { margin-left: .2em; }
-#steps li[aria-current] { color: #fff; background: var(--ink); border-color: var(--ink); }
-#backBtn { align-self: flex-start; font-size: 14px; padding: .4em .8em; min-height: 36px; }
-body[data-screen="start"] #backBtn { display: none; }
-#sharedNote { font: italic 22px/1.2 var(--serif); margin: 0; } #shareMsg { color: var(--cobalt); font-weight: 600; }
-section { flex: 1; display: none; min-height: 0; position: relative; }
-body[data-screen="start"] #start, body[data-screen="live"] #live, body[data-screen="result"] #result { display: flex; }
-.decor { display: none; }
+.small { font-size: 14px; color: var(--soft); }
 
-/* the first screen */
-#start { flex-direction: column; justify-content: center; padding: 5vh 28px; overflow: hidden; }
-#start > :not(.decor) { max-width: 940px; position: relative; z-index: 1; }
-#start h1 { font-size: clamp(54px, 11vw, 150px); line-height: .9; letter-spacing: -.045em; margin: 0 0 .35em; font-weight: 700; }
-#rules { list-style: none; margin: 0 0 2.2em; padding: 0; border-top: 2px solid var(--ink); }
-#rules li { display: grid; grid-template-columns: 10.5em 1fr; gap: 1em; padding: 1em 0; border-bottom: 1px solid var(--line); font-size: clamp(19px, 2.3vw, 27px); line-height: 1.22; letter-spacing: -.01em; align-items: start; }
-#rules li > span { margin-top: .35em; justify-self: start; }
-#opts { margin-top: 1.4em; } #opts summary { cursor: pointer; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; gap: .5em; list-style: none; text-decoration: underline; text-underline-offset: 3px; }
-#opts summary::-webkit-details-marker { display: none; } #opts summary::before { content: "+"; font: 600 18px var(--mono); width: 1.4em; height: 1.4em; display: inline-grid; place-items: center; border: 2px solid var(--ink); background: #fff; }
-#opts[open] summary::before { content: "\2212"; background: var(--yellow); }
-#soloLabel { color: var(--ink); display: flex; gap: .5em; align-items: center; cursor: pointer; min-height: 44px; } #soloLabel input { width: 20px; height: 20px; accent-color: var(--ink); }
-#pool { border: 0; padding: 0; margin: .6em 0 .4em; display: flex; gap: .4em 1.6em; flex-wrap: wrap; align-items: center; }
-#pool legend { padding: 0; margin-bottom: .5em; } #pool label { display: flex; gap: .5em; align-items: center; min-height: 44px; cursor: pointer; }
-#pool input { width: 20px; height: 20px; accent-color: var(--ink); }
-#go { display: flex; gap: 1.4em; align-items: center; flex-wrap: wrap; }
-#go label { color: var(--soft); display: flex; gap: .5em; align-items: center; cursor: pointer; min-height: 44px; }
-#go input { width: 20px; height: 20px; accent-color: var(--ink); }
-#note { color: var(--soft); font-size: 15px; line-height: 1.5; margin-top: 1.4em; max-width: 46em; }
+header { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 0 2em; padding: 4px var(--side) 2px; position: relative; z-index: 2; background: var(--paper); margin-bottom: 10px; }
+body.pomo header::after { content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 10px; pointer-events: none;      /* the saw edge, used once */
+  background: linear-gradient(135deg, var(--ink) 50%, transparent 50%) 0 0 / 14px 10px, linear-gradient(225deg, var(--ink) 50%, transparent 50%) 0 0 / 14px 10px; }
+#home { text-decoration: none; color: var(--ink); white-space: nowrap; } header b { font-size: 22px; line-height: 1; }
+body.pomo .pose { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: -.03em; color: var(--cobalt); }
+body.pomo .modern { font-weight: 800; text-transform: uppercase; letter-spacing: -.05em; }
+header nav { display: flex; gap: 1.5em; font-weight: 500; white-space: nowrap; } header nav a { text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; } #home { display: inline-flex; align-items: center; min-height: 44px; }
+#demo, #detail a, #note a { display: inline-flex; align-items: center; min-height: 44px; } header nav a:hover { text-decoration: underline; }
+header nav a[aria-current] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+/* where you are. The number is written in the page, so hiding a step never renumbers the others */
+#steps { list-style: none; display: flex; gap: 1.6em; margin: 0; padding: 0; color: var(--soft); white-space: nowrap; }
+#steps li[aria-current] { color: var(--ink); font-weight: 700; }
 
-/* in front of the camera */
-#live { flex-direction: column; padding: 18px 28px 22px; gap: 14px; }
-#stage { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1.25fr; gap: 22px; }
-#cam { position: relative; background: #151515; overflow: hidden; min-height: 0; }
-#cam video, #cam canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+section { flex: 1; display: none; position: relative; width: 100%; max-width: 1760px; margin: 0 auto; padding: clamp(14px, 2.6vh, 32px) var(--side) clamp(20px, 3.5vh, 40px); }
+body[data-screen="start"] #start, body[data-screen="who"] #who, body[data-screen="live"] #live, body[data-screen="result"] #result { display: grid; }
+
+/* the first screen. Words on the left, a finished card on the right, nothing behind either */
+#start { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 0 clamp(28px, 5vw, 88px); align-content: center; align-items: center; }
+#words { grid-column: 1; min-width: 0; }
+#start h1 { font-size: clamp(54px, min(9.2vw, 18vh), 168px); line-height: .84; letter-spacing: -.045em; margin: 0 0 .34em; font-weight: 700; }
+body.pomo #start h1 .pose { display: block; font-size: 1.04em; } body.pomo #start h1 .modern { display: inline-block; }
+#oops { margin: 0 0 1em; font-weight: 700; color: var(--cobalt); }
+#lede { margin: 0 0 1.5em; font-size: clamp(18px, 1.55vw, 25px); line-height: 1.3; letter-spacing: -.01em; max-width: 27em; }
+/* three shapes from the archive, set like the drawn shapes they replace. Beside the words, never under them */
+#accents { margin: 0; min-width: 0; justify-self: end; width: min(100%, 400px); }
+#accents div { position: relative; aspect-ratio: 5 / 4; }
+#accents img { position: absolute; display: block; height: auto; }
+#accents .a1 { left: 0; top: 2%; width: 38%; } #accents .a2 { left: 45%; top: 0; width: 5%; } #accents .a3 { right: 0; bottom: 0; width: 47%; }      /* each shape stands clear of the others. They are three artists' works, not one made up motif */
+body.pomo #accents .a1 { transform: rotate(-5deg); } body.pomo #accents .a2 { transform: rotate(6deg); }
+#accents figcaption { margin-top: 1.6em; max-width: 34em; }
+/* one or two. One question, two answers, and the rest tucked under it */
+#who { place-items: center; align-content: center; }
+#ask { width: 100%; max-width: 640px; text-align: center; } #ask p { margin: 1em 0 0; }
+#whoQ { font-size: clamp(34px, 5.6vw, 68px); line-height: 1; letter-spacing: -.035em; margin: 0 0 .7em; } #whoQ:focus { outline: 0; }
+#whoBtns { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; } #whoBtns button { font-size: clamp(19px, 2.4vw, 26px); padding: 1.1em .6em; }
+#whoNote { color: var(--soft); }
+#opts { margin-top: .6em; } #opts summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; text-decoration: underline; text-underline-offset: 3px; }
+#pool { border: 0; padding: 0; margin: 0 0 .2em; display: flex; gap: 0 1.5em; flex-wrap: wrap; justify-content: center; } #pool legend { padding: 0; color: var(--soft); width: 100%; }
+#pool label { display: flex; gap: .5em; align-items: center; min-height: 44px; cursor: pointer; } #opts input { width: 20px; height: 20px; margin: 0; accent-color: var(--ink); flex: none; }
+#note { grid-column: 1 / -1; margin-top: clamp(20px, 4vh, 44px); padding-top: 1em; border-top: 1px solid var(--line); display: grid; grid-template-columns: subgrid; }
+#note p { margin: 0; max-width: 36em; }
+
+/* in front of the camera. Your picture and the matched work side by side, its label under it, the catch below.
+   Each time a pose is taken the camera picture gets a white frame. Nothing flashes. */
+#live { grid-template-rows: auto minmax(0, 1fr) auto auto; gap: clamp(10px, 1.8vh, 18px); }
+#top { display: flex; justify-content: space-between; align-items: flex-start; gap: 1em; min-height: 76px; }
+#say { font-size: clamp(24px, 3.4vw, 46px); line-height: 1.08; letter-spacing: -.025em; font-weight: 700; }
+#hint { margin: .25em 0 0; color: var(--soft); min-height: 1.45em; }
+#liveBtns { flex: none; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+body[data-rec] #goBtn { display: none; } body[data-rec] #caught { visibility: visible; }
+#stage { min-height: 0; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: minmax(170px, 1fr); gap: clamp(12px, 2vw, 32px); }
+#cam { position: relative; background: #151515; overflow: hidden; container-type: size; }
+#cam video, #cam canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }      /* the whole picture, so nobody's head or feet are cut off */
 #cam.mirror video, #cam.mirror canvas { transform: scaleX(-1); }
 #cam video { opacity: .55; filter: grayscale(1); }
-#wall { margin: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
-#wall div { flex: 1; min-height: 0; position: relative; }
-#wall img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: left top; opacity: 0; transition: opacity .35s; }
+#camBtn { position: absolute; left: 10px; bottom: 10px; z-index: 2; background: var(--paper); }
+#camBtn:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
+/* touching. The frame turns yellow and the bar under it fills while the touch is held */
+#cam.touch { outline: 6px solid var(--yellow); } #say:focus { outline: 0; }
+/* the moment a pose is taken. A white frame on the camera picture, and nothing else */
+#count { position: absolute; right: 4%; top: 2%; z-index: 2; font-size: clamp(48px, 11vw, 170px); font-size: clamp(44px, 36cqh, 170px); font-weight: 800; line-height: 1; letter-spacing: -.04em; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 18px rgba(0, 0, 0, .55); }
+#cam.took::after { content: ""; position: absolute; inset: 14px; z-index: 2; border: 6px solid #fff; pointer-events: none; }      /* drawn inside the window, like a viewfinder, so it shows against the page */
+#cam.took video { opacity: .3; }
+#wall { margin: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+#wall div { flex: 1; min-height: 90px; position: relative; }
+#wallNote { margin: 0; } body[data-rec] #wallNote { visibility: hidden; }
+#wall img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: left bottom; opacity: 0; transition: opacity .35s; }
 #wall img.on { opacity: 1; }
-#wall figcaption { line-height: 1.35; min-height: 4.2em; }
-#wall figcaption i { font-style: italic; } #wall figcaption em { color: var(--cobalt); font-style: normal; display: block; }
-#say { font-size: clamp(22px, 3.4vw, 40px); letter-spacing: -.02em; font-weight: 700; min-height: 1.2em; }
+.label b { font-weight: 700; } .label b, .label span, .label em { display: block; } .label em { font-style: normal; color: var(--cobalt); margin-top: .35em; }
+#cap { min-height: 5.9em; overflow-wrap: anywhere; }      /* room for a usual label, so the picture does not jump as works change */
 #bar { height: 8px; background: var(--line); } #bar i { display: block; height: 100%; width: 0; background: var(--ink); }
-#caught { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
-#caught li { aspect-ratio: 3 / 2; border: 1px solid var(--line); position: relative; overflow: hidden; background: #fff; }
-#caught li::before { content: attr(data-n); position: absolute; left: 0; top: 0; padding: 3px 6px; font: 12px var(--mono); color: var(--paper); background: var(--ink); z-index: 1; }
+#caught { visibility: hidden; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--snaps, 5), minmax(0, 1fr)); gap: clamp(8px, 1.2vw, 18px); }
+/* numbers sit under the pictures, never on them */
+#caught li { font-size: 14px; line-height: 1.5; color: var(--soft); } #caught li::after { content: attr(data-n); }
+#caught span { display: block; height: clamp(44px, 11vh, 120px); border: 1px solid var(--line); background: #fff; } #caught li.has span { border-color: transparent; } #caught li.new span { outline: 3px solid var(--yellow); outline-offset: 2px; }
 #caught img { width: 100%; height: 100%; object-fit: cover; display: block; }
-#camBtn { position: absolute; left: 10px; bottom: 10px; z-index: 2; font-size: 14px; }
 
-/* the card */
-#result { flex-direction: column; padding: 22px 28px 22px; gap: 20px; }
-#table { flex: 1; min-height: 0; display: grid; grid-template-columns: 96px minmax(0, 1fr) 300px; gap: 26px; align-items: start; }
-#layers { display: flex; flex-direction: column; gap: 12px; }
-#layers button { padding: 0; min-height: 0; border: 2px solid var(--ink); position: relative; background: #fff; display: block; width: 100%; height: 0; padding-bottom: 100%; overflow: hidden; }
-#layers button img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-#layers button::before { content: attr(data-n); position: absolute; left: 0; top: 0; padding: 3px 6px; font: 12px var(--mono); color: var(--paper); background: var(--ink); z-index: 1; }
-#layers button.on { outline: 3px solid var(--cobalt); outline-offset: 2px; }
-#card { perspective: 2200px; max-height: 100%; }
-#flipper { position: relative; aspect-ratio: 3 / 2; width: 100%; max-height: 72vh; margin: 0 auto; transform-style: preserve-3d; transition: transform .7s cubic-bezier(.3, .1, .2, 1); }
+/* the card. The poster takes what the window leaves once the buttons have their room, and the
+   page scrolls when there is not enough. Nothing here has a fixed height, so nothing can land on anything else */
+#result { grid-template-columns: minmax(0, 1fr) clamp(250px, 22vw, 340px); gap: 24px clamp(28px, 4vw, 72px); align-items: start; align-content: start; }
+#hang { min-width: 0; position: sticky; top: 20px; }
+#sharedNote { margin: 0 0 14px; font-weight: 700; text-align: center; }
+#card { perspective: 2200px; width: min(100%, max(300px, calc((100vh - 220px) * 1.5))); margin: 0 auto; }
+#flipper { position: relative; aspect-ratio: 3 / 2; width: 100%; transform-style: preserve-3d; transition: transform .7s cubic-bezier(.3, .1, .2, 1); }
 #card.flipped #flipper { transform: rotateY(180deg); }
-.face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: #fff; box-shadow: 0 1px 0 rgba(0,0,0,.25), 0 14px 34px rgba(0,0,0,.16); }
+.face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: #fff; box-shadow: 0 0 0 1px var(--line); }
 .face canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .face.back { transform: rotateY(180deg); }
 #front { cursor: pointer; } #glow { pointer-events: none; opacity: 0; transition: opacity .18s; } #glow.on { opacity: 1; }
-#detail { line-height: 1.42; }
-#detail .n { font: 500 13px var(--mono); color: var(--cobalt); margin-bottom: .7em; }
-#detail img { max-width: 100%; max-height: 200px; display: block; margin-bottom: .9em; }
-#detail b { display: block; font-size: 19px; letter-spacing: -.01em; }
-#detail i { display: block; } #detail .read { color: var(--cobalt); margin: .8em 0; font-size: 18px; line-height: 1.3; }
-#detail .credit { color: var(--soft); font-size: 14px; margin: .6em 0; }
-#detail canvas { width: 130px; height: 110px; display: block; margin: .6em 0 0; }
-#detail p { margin: 0; }
-#acts { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
-#acts .mono { margin-left: auto; }
+#acts { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: center; margin-top: clamp(18px, 3vh, 30px); }
+#flipBtn { min-width: 13em; } #againBtn:not(.main) { border-color: transparent; text-decoration: underline; text-underline-offset: 3px; } #againBtn:not(.main):hover { background: transparent; color: var(--cobalt); }
+#back { cursor: zoom-in; }
+#shareMsg { flex-basis: 100%; text-align: center; color: var(--cobalt); font-weight: 500; } #shareMsg:empty { display: none; }
+#layers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; margin-bottom: 22px; }
+#layers button { padding: 0; min-height: 0; border: 0; background: none; color: var(--soft); text-align: left; font-size: 14px; line-height: 1.6; }
+#layers button::after { content: attr(data-n); }
+#layers img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: #fff; outline: 1px solid var(--line); }
+#layers button.on { color: var(--cobalt); font-weight: 700; background: none; } #layers button.on img { outline: 3px solid var(--cobalt); }
+#detail { overflow-wrap: anywhere; } #detail p { margin: 0 0 .8em; } #detail .big { max-width: 100%; max-height: 300px; display: block; margin-bottom: 14px; }
+#detail .wire { width: 130px; height: 110px; display: block; margin: .4em 0 .8em; }
+#detail .work { position: relative; display: block; width: fit-content; max-width: 100%; margin-bottom: 0; line-height: 0; } #detail .work .big { margin: 0; }
+#detail .work canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } #detail .work.off canvas { display: none; }
+#poseSwitch { display: flex; gap: .5em; align-items: center; min-height: 44px; cursor: pointer; margin-bottom: 4px; } #poseSwitch input { width: 20px; height: 20px; margin: 0; accent-color: var(--ink); flex: none; } #detail .work + .label { margin-top: 14px; }
+#detail .why { margin: 0 0 .8em; } #detail .label { margin-bottom: .8em; }
 
-/* ---- the postmodern trim. Everything below is decoration over the page above ---- */
-body.pomo header { border-bottom: 0; }
-body.pomo header::after { content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 10px;      /* a saw edge for a rule */
-  background: linear-gradient(135deg, var(--ink) 50%, transparent 50%) 0 0 / 14px 10px, linear-gradient(225deg, var(--ink) 50%, transparent 50%) 0 0 / 14px 10px; }
-body.pomo .pose { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: -.03em; color: var(--cobalt); text-transform: none; }
-body.pomo .modern { font-weight: 800; text-transform: uppercase; letter-spacing: -.05em; }
-body.pomo header b { font-size: 21px; }
-body.pomo #start h1 { font-size: clamp(56px, min(13vw, 17.5vh), 178px); line-height: .82; margin-bottom: .32em; }
-body.pomo #start h1 .pose { display: block; font-size: 1.04em; margin-left: -.03em; }
-body.pomo #start h1 .modern { display: inline-block; background: linear-gradient(transparent 76%, var(--yellow) 76%, var(--yellow) 96%, transparent 96%); padding-right: .08em; }
-body.pomo .chip { display: inline-block; font-family: var(--mono); font-size: 13px; letter-spacing: .05em; text-transform: uppercase; color: #fff; background: var(--ink); padding: .4em .7em; transform: rotate(-2.5deg); }
-body.pomo .chip.two { background: var(--cobalt); transform: rotate(1.5deg); }
-body.pomo button { font-weight: 600; box-shadow: 4px 4px 0 var(--ink); transition: transform .08s, box-shadow .08s; }
-body.pomo button:hover:not(:disabled), body.pomo button:active:not(:disabled) { background: var(--yellow); color: var(--ink); transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
-body.pomo button.main { background: var(--yellow); color: var(--ink); }
-body.pomo button.main:hover:not(:disabled) { background: var(--pink); }
-body.pomo button:disabled { box-shadow: none; }
-body.pomo #rules { border-top-width: 3px; }
-body.pomo #rules li { border-bottom: 2px dotted var(--ink); }
-
-/* shapes behind the first screen. Hidden from screen readers, never under the words */
-body.pomo .decor { display: block; position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
-.decor i { position: absolute; display: block; }
-.decor .sun { right: 6vw; top: 9vh; width: 30vmin; height: 30vmin; border-radius: 50%; background: var(--yellow); }
-.decor .dots { right: 2vw; top: 22vh; width: 26vmin; height: 20vmin; background: radial-gradient(var(--ink) 22%, transparent 24%) 0 0 / 14px 14px; }
-.decor .tri { right: 13vw; top: 36vh; width: 0; height: 0; border-left: 11vmin solid transparent; border-right: 11vmin solid transparent; border-bottom: 19vmin solid var(--pink); transform: rotate(-14deg); }
-.decor .bar { right: 9vw; bottom: 16vh; width: 34vmin; height: 5vmin; background: repeating-linear-gradient(90deg, var(--ink) 0 10px, var(--paper) 10px 20px); border: 2px solid var(--ink); transform: rotate(-8deg); }
-.decor .arc { right: 21vw; bottom: 7vh; width: 16vmin; height: 16vmin; border-radius: 50%; border: 2.4vmin solid var(--cobalt); border-left-color: transparent; border-bottom-color: transparent; transform: rotate(20deg); }
-.decor svg { position: absolute; right: 3vw; bottom: 30vh; width: 32vmin; height: auto; overflow: visible; }
-.decor .star { font: 700 7vmin var(--sans); color: var(--ink); line-height: 1; }
-.decor .s1 { right: 31vw; top: 10vh; transform: rotate(12deg); } .decor .s2 { right: 4vw; bottom: 8vh; transform: rotate(-20deg); font-size: 5vmin; }
-
-body.pomo #cam { box-shadow: 10px 10px 0 var(--pink); outline: 2px solid var(--ink); margin: 0 10px 10px 0; }
-body.pomo #say { font-size: clamp(24px, 3.8vw, 46px); }
-body.pomo #bar { height: 16px; border: 2px solid var(--ink); background: var(--paper); }
-body.pomo #bar i { background: repeating-linear-gradient(-45deg, var(--ink) 0 8px, var(--yellow) 8px 16px); }
-body.pomo #caught li { border: 2px solid var(--ink); }
-body.pomo #caught li:nth-child(odd) { transform: rotate(-1.2deg); } body.pomo #caught li:nth-child(even) { transform: rotate(1deg); }
-body.pomo #wall figcaption em { font-family: var(--serif); font-style: italic; font-size: 21px; line-height: 1.2; margin-bottom: .25em; }
-body.pomo .face { box-shadow: 0 0 0 2px var(--ink), 14px 14px 0 0 var(--yellow), 14px 14px 0 2px var(--ink); }
-body.pomo #table { padding: 0 16px 16px 0; }
-body.pomo #layers button { box-shadow: 3px 3px 0 var(--ink); }
-body.pomo #layers button:hover:not(:disabled) { transform: translate(1px, 1px); box-shadow: 2px 2px 0 var(--ink); background: #fff; }
-body.pomo #layers button.on { outline: 0; box-shadow: 5px 5px 0 var(--cobalt); }
-body.pomo #detail .n { display: inline-block; color: #fff; background: var(--cobalt); padding: .4em .7em; transform: rotate(-1.5deg); }
-body.pomo #detail .read { font-family: var(--serif); font-style: italic; font-size: 23px; line-height: 1.18; }
-body.pomo #detail .how { font-family: var(--serif); font-style: italic; font-size: 22px; line-height: 1.22; margin-top: .6em; }
-
+#zoom { border: 2px solid var(--ink); padding: 0; width: min(96vw, 1500px); max-height: 92vh; background: #fff; } #zoom::backdrop { background: rgba(0, 0, 0, .6); }
+#zoom form { position: sticky; top: 0; left: 0; display: flex; justify-content: space-between; align-items: center; gap: 1em; padding: 8px 12px; background: var(--paper); border-bottom: 1px solid var(--line); }
+#zoom img { display: block; width: max(100%, 1100px); height: auto; } #zoomBox { overflow: auto; max-height: calc(92vh - 64px); }
+@media (max-width: 1000px) { #steps { display: none; } }
 @media (max-width: 860px) {
-  header { padding: 14px 16px 10px; flex-wrap: wrap; gap: .6em 1.2em; } #steps li:not([aria-current]) { display: none; }
-  #start, #live, #result { padding-left: 16px; padding-right: 16px; }
-  #rules li { grid-template-columns: 1fr; gap: .5em; }
-  #stage { grid-template-columns: 1fr; grid-template-rows: 1.2fr 1fr; }
-  #table { grid-template-columns: 1fr; }
-  #layers { flex-direction: row; } #layers button { width: 19%; padding-bottom: 19%; }
-  #flipper { max-height: none; }
-  .decor .tri, .decor .arc, .decor .bar, .decor svg, .decor .star { display: none; }
-  #start { justify-content: flex-start; padding-top: 30px; }
-  .decor .sun { width: 24vmin; height: 24vmin; right: -4vmin; top: 2vh; } .decor .dots { top: 10vh; right: -2vmin; }
+  #result { grid-template-columns: minmax(0, 1fr); } #hang { position: static; }
+  #layers { grid-template-columns: repeat(var(--snaps, 5), minmax(0, 1fr)); gap: 8px; max-width: 480px; }
+  #detail { max-width: 36em; }
+  #note { display: block; } #note p + p { margin-top: .6em; }
 }
-/* less motion for people who ask for it, and no decoration for people who ask for more contrast */
-@media (prefers-reduced-motion: reduce) { #flipper, #wall img, #glow, button { transition: none !important; } }
-@media (prefers-contrast: more) { body.pomo .decor { display: none; } :root { --soft: #333; } }
+@media (max-width: 700px) {
+  header { column-gap: 1em; } header b { font-size: 20px; } header nav { gap: 1em; }
+  #start { grid-template-columns: minmax(0, 1fr); align-content: start; } #accents { margin-top: 26px; justify-self: start; width: min(74%, 300px); }
+  #acts button { flex: 1 1 auto; } #flipBtn { min-width: 0; flex-basis: 100%; } #whoBtns { grid-template-columns: 1fr; gap: 14px; }
+  #top { flex-wrap: wrap; min-height: 0; gap: .4em 1em; } #msg { flex: 1 1 12em; } #say { font-size: 22px; } #hint { min-height: 0; font-size: 15px; }
+  #live { gap: 8px; padding-top: 10px; padding-bottom: 12px; } #wall { gap: 6px; } #wall div { min-height: 56px; }
+  #cap { min-height: 0; } #cap span, #cap em { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  #caught span { height: clamp(34px, 7vh, 64px); } #caught li { font-size: 12px; line-height: 1.3; }
+  #cap { font-size: 15px; line-height: 1.35; }
+}
+@media (max-width: 400px) { header b { font-size: 18px; } header nav { font-size: 15px; } }
+/* a phone held upright. The camera goes over the work */
+@media (max-width: 600px) and (min-aspect-ratio: 1/100) and (max-aspect-ratio: 3/4) {
+  #stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(130px, 1fr) minmax(160px, 1.15fr); }
+}
+/* a short window, such as a phone on its side */
+@media (max-height: 480px) {
+  header { padding-top: 8px; padding-bottom: 8px; } #top { min-height: 0; } #say { font-size: 20px; } #hint { min-height: 0; margin: 0; font-size: 14px; }
+  #live { gap: 6px; padding-top: 6px; padding-bottom: 8px; } #stage { grid-template-rows: minmax(110px, 1fr); }
+  #cap { min-height: 0; font-size: 14px; line-height: 1.3; } #cap span, #cap em { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+  #caught span { height: 30px; } #caught li { font-size: 0; }
+}
+/* less motion for people who ask for it */
+@media (prefers-reduced-motion: reduce) { #flipper, #wall img, #glow, button, button.main { transition: none !important; } }
+@media (prefers-contrast: more) { :root { --soft: #333; --line: #777; } }
 </style>
 </head>
 <body data-screen="start">
 <header>
   <a id="home" href="./"><b id="name">Pose Modern</b></a>
   <ol id="steps" aria-label="Where you are">
-    <li data-step="start" aria-current="step">Start</li><li data-step="live">Ten seconds</li><li data-step="result">Your card</li>
+    <li data-step="start" aria-current="step">1 Start</li><li data-step="live">2 Ten seconds</li><li data-step="result">3 Your card</li>
   </ol>
   <nav aria-label="Pages"><a href="./" aria-current="page">Make a card</a><a href="about.html">How it works</a></nav>
 </header>
 
 <section id="start">
-  <div class="decor" aria-hidden="true">
-    <i class="sun"></i><i class="dots"></i><i class="tri"></i><i class="arc"></i><i class="bar"></i>
-    <svg viewBox="0 0 320 60" fill="none"><path d="M6 30 Q 26 2 46 30 T 86 30 T 126 30 T 166 30 T 206 30 T 246 30 T 286 30 T 314 30" stroke="#244ec4" stroke-width="9" stroke-linecap="round"/></svg>
-    <i class="star s1">✱</i><i class="star s2">✱</i>
-  </div>
-  <h1 id="big">Pose Modern</h1>
-  <ol id="rules">
-    <li><span class="mono chip">For two people</span><div id="rulePeople"></div></li>
-    <li><span class="mono chip two">For the machine</span><div id="ruleMachine"></div></li>
-  </ol>
-  <div id="go">
+  <div id="words">
+    <h1 id="big">Pose Modern</h1>
+    <p id="lede">Pose with someone for ten seconds. For each of five poses, MoMA's collection answers with a work that stands the same way. You keep the card they make.</p>
     <button class="main" id="startBtn" type="button" disabled>Loading the collection</button>
-    <a id="demo" href="?sim=1&amp;auto=1">No camera? Watch two stand ins do it</a>
   </div>
-  <details id="opts">
-    <summary>Options</summary>
-    <fieldset id="pool">
-      <legend class="mono">Works to draw on</legend>
-      <label><input type="radio" name="pool" value="both" checked> People and abstract</label>
-      <label><input type="radio" name="pool" value="people"> People only</label>
-      <label><input type="radio" name="pool" value="abstract"> Abstract only</label>
-    </fieldset>
-    <label id="soloLabel"><input type="checkbox" id="solo"> I am alone. Give me a mirror twin</label>
-  </details>
-  <p id="note">Your camera picture stays on this device. It is read here to find how you stand and it is not recorded or sent anywhere. The works come from the collection of The Museum of Modern Art, New York, and only works in the public domain are torn. <a href="about.html">How it works</a> <span id="ver"></span></p>
+  <!-- A few shapes cut from works in the collection, where the first version had drawn shapes. They are decoration, so the works are named under them -->
+  <figure id="accents">
+    <div aria-hidden="true"><img class="a1" src="accents/popova.png" alt=""><img class="a2" src="accents/moholy-nagy.png" alt=""><img class="a3" src="accents/kandinsky.png" alt=""></div>
+    <figcaption class="small">Shapes cut from works in MoMA's collection. Liubov Popova, <i>Untitled</i>, 1917. László Moholy-Nagy, <i>EM 3 (Telephone Picture)</i>, 1923. Vasily Kandinsky, <i>Black Relationship</i>, 1924.</figcaption>
+  </figure>
+  <div id="note">
+    <p><b>Your camera picture stays on this device.</b> It is read here to find how you stand. It is not recorded or sent anywhere.</p>
+    <p>The works come from the collection of The Museum of Modern Art, New York. Only works in the public domain are used.</p>
+  </div>
+</section>
+
+<section id="who" aria-labelledby="whoQ">
+  <div id="ask">
+    <h2 id="whoQ" tabindex="-1">Are you one or two?</h2>
+    <div id="whoBtns">
+      <button class="main" id="twoBtn" type="button">Two of us</button>
+      <button class="main" id="oneBtn" type="button">Just me</button>
+    </div>
+    <p id="whoNote" role="status">The camera comes on next. Your picture stays on this device.</p>
+    <p id="whoMore"><a id="demo" href="?sim=1&amp;auto=1">No camera? Watch two stand-ins do it</a></p>
+    <details id="opts">
+      <summary>More options</summary>
+      <fieldset id="pool">
+        <legend>Works to draw on</legend>
+        <label><input type="radio" name="pool" value="both" checked> People and abstract</label>
+        <label><input type="radio" name="pool" value="people"> People only</label>
+        <label><input type="radio" name="pool" value="abstract"> Abstract only</label>
+      </fieldset>
+      <span id="ver" class="small"></span>
+    </details>
+    <p><button id="whoBack" class="quiet" type="button">Back</button></p>
+  </div>
 </section>
 
 <section id="live" aria-label="In front of the camera">
-  <button id="backBtn" type="button">Back to the start</button>
-  <div id="stage">
-    <div id="cam"><video playsinline muted aria-label="Your camera, mirrored"></video><canvas id="bones" aria-hidden="true"></canvas><button id="camBtn" type="button" hidden>Switch camera</button></div>
-    <figure id="wall"><div><img alt=""><img alt=""></div><figcaption id="cap"></figcaption></figure>
+  <div id="top">
+    <div id="msg" role="status"><div id="say" tabindex="-1"></div><p id="hint"></p></div>
+    <div id="liveBtns"><button id="goBtn" type="button">Start without touching</button><button id="backBtn" class="quiet" type="button">Back</button></div>
   </div>
-  <div id="say"></div>
-  <div id="bar" role="progressbar" aria-label="Ten seconds" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+  <div id="stage">
+    <div id="cam"><video playsinline muted aria-label="Your camera, mirrored"></video><canvas id="bones" aria-hidden="true"></canvas><div id="count" aria-hidden="true"></div><button id="camBtn" type="button" hidden>Switch camera</button></div>
+    <figure id="wall"><p id="wallNote" class="small" hidden>The work that stands the way you do right now</p><div><img alt=""><img alt=""></div><figcaption id="cap" class="label"></figcaption></figure>
+  </div>
+  <div id="bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
   <ol id="caught" aria-label="Works caught so far"></ol>
 </section>
 
-<section id="result" aria-label="Your card">
-  <p id="sharedNote" hidden>A card someone shared with you.</p>
-  <div id="table">
-    <nav id="layers" aria-label="The works in this poster. Arrow keys move between them"></nav>
+<section id="result" aria-labelledby="cardH">
+  <div id="hang">
+    <h2 class="sr" id="cardH" tabindex="-1">Your card</h2>
+    <p id="sharedNote" hidden>A card someone shared with you.</p>
     <div id="card"><div id="flipper">
       <div class="face front" id="frontFace"><canvas id="glow" aria-hidden="true"></canvas></div>
       <div class="face back" id="backFace"></div>
     </div></div>
+    <nav id="acts" aria-label="What to do with the card">
+      <button class="main" id="flipBtn" type="button" aria-pressed="false">Flip the card</button>
+      <button id="shareBtn" type="button">Share this card</button>
+      <button id="saveBtn" type="button">Save the front</button>
+      <button id="printBtn" type="button">Print the card</button>
+      <button id="againBtn" type="button">Start again</button>
+      <button id="projBtn" type="button" hidden>Open the projector view</button>
+      <span id="shareMsg" role="status"></span>
+    </nav>
+  </div>
+  <div id="about">
+    <nav id="layers" aria-label="The works in this poster. Arrow keys move between them"></nav>
     <aside id="detail" aria-live="polite"></aside>
   </div>
-  <nav id="acts" aria-label="What to do with the card">
-    <button class="main" id="flipBtn" type="button" aria-pressed="false">Flip the card</button>
-    <button id="shareBtn" type="button">Share this card</button>
-    <button id="saveBtn" type="button">Save the picture</button>
-    <button id="printBtn" type="button">Print the postcard</button>
-    <button id="againBtn" type="button">Start again</button>
-    <button id="projBtn" type="button" hidden>Open the projector view</button>
-    <span id="shareMsg" role="status"></span>
-    <span class="mono" id="stamp"></span>
-  </nav>
 </section>
+<dialog id="zoom" aria-label="The back of the card, larger">
+  <form method="dialog"><span>The back of the card. Each pose beside the work it matched.</span><button id="zoomClose">Close</button></form>
+  <div id="zoomBox"><img id="zoomImg" alt="The back of the card, larger"></div>
+</dialog>
 <p class="sr" id="sr" aria-live="polite"></p>
 
-<script>window.__v="1796341641";fetch("version.json?t="+Date.now()).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.__v&&!sessionStorage.getItem("v"+j.v)){sessionStorage.setItem("v"+j.v,1);var u=new URL(location.href);u.searchParams.set("v",j.v);location.replace(u)}}).catch(function(){})</script><script type="module" src="web.js?v=1796341641"></script>
+<script>window.__v="1796401140";fetch("version.json?t="+Date.now()).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.__v&&!sessionStorage.getItem("v"+j.v)){sessionStorage.setItem("v"+j.v,1);var u=new URL(location.href);u.searchParams.set("v",j.v);location.replace(u)}}).catch(function(){})</script><script type="module" src="web.js?v=1796401140"></script>
 </body>
 </html>

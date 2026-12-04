@@ -2,7 +2,7 @@
 // the demo at the end. Nothing about the piece is written here. The title and the two rules
 // are read from piece.js, the poses on slide nine are the ones in a real card, and the demo
 // is the piece's own page in a frame.
-import { TITLE, RULE_PEOPLE, RULE_MACHINE } from "./piece.js?v=1796339953";
+import { TITLE, RULE_PEOPLE, RULE_MACHINE, SNAPS } from "./piece.js?v=1796401140";
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search);
 // ?hosted=1 makes this machine behave like the public site, for trying a built copy before it is pushed.
@@ -12,9 +12,10 @@ const ON_THIS_MACHINE = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostn
 const PIECE = ON_THIS_MACHINE ? "web.html" : "./";
 const pieceAt = (query = "", hash = "") => `${PIECE}${[query, ON_THIS_MACHINE ? "local=1" : ""].filter(Boolean).join("&").replace(/^(?=.)/, "?")}${hash}`;
 const RECORDING = "media/pose-modern-demo.mp4";               // a fallback film of the piece, if someone records one
-// A card made by the two stand ins on Dec 3 2026, as the piece's own share link carries it
-// (five works, five stick figure poses). present-poster.jpg is its front and present-works.jpg
-// is its five works in the same order. Slide nine draws its poses.
+// A five pose card made by the two stand ins on Dec 3 2026, as the piece's own share link carries it
+// (its works and its stick figure poses, one for each snapshot the piece takes). present-poster.jpg
+// is its front, present-back.jpg its back, and present-works.jpg its works in the same order.
+// The process slide draws its poses. However many the card holds is how many the deck shows.
 const SAMPLE = "eyJ2IjoxLCJzIjoyMywibSI6MTc5NjMzMTQ0NzY3NiwidyI6WzcxNDY1LDQ2NzIwLDM5NDA4LDQ1NDUyLDQ3ODg1XSwidCI6WzIwMjUsNDAyNSw2MDI1LDgwMjUsMTAwMjRdLCJwIjpbW1s1OTksMzg0LDkwLDYwNiwzNzgsOTAsNTkzLDM3OCw5MCw2MTQsMzgyLDkwLDU4NSwzODIsOTAsNjM3LDQyNCw5MCw1NjEsNDI0LDkwLDY4Miw0NTYsOTAsNTg0LDQ3NCw5MCw3MjksNDQyLDkwLDYzMiw0ODUsOTAsNjIzLDUxOSw5MCw1NzYsNTE5LDkwLDYyNSw1OTksOTAsNTc0LDU5OSw5MCw2MjYsNjgwLDkwLDU3Myw2ODAsOTBdLFs2ODEsMzg0LDkwLDY4NywzNzgsOTAsNjc0LDM3OCw5MCw2OTUsMzgyLDkwLDY2NiwzODIsOTAsNzE5LDQyNCw5MCw2NDMsNDI0LDkwLDY5Nyw0NzQsOTAsNTk4LDQ1Niw5MCw2NDgsNDg1LDkwLDU1MSw0NDIsOTAsNzA0LDUxOSw5MCw2NTcsNTE5LDkwLDcwNiw1OTksOTAsNjU1LDU5OSw5MCw3MDcsNjgwLDkwLDY1NCw2ODAsOTBdXSxbWzQ2OCwzODQsOTAsNDc1LDM3OCw5MCw0NjIsMzc4LDkwLDQ4MywzODIsOTAsNDU0LDM4Miw5MCw1MDYsNDI0LDkwLDQzMCw0MjQsOTAsNTMzLDQ3Miw5MCw0MjMsNDc4LDkwLDU1Nyw1MTUsOTAsNDE4LDUyNyw5MCw0OTIsNTE5LDkwLDQ0NSw1MTksOTAsNDk0LDU5OSw5MCw0NDMsNTk5LDkwLDQ5NSw2ODAsOTAsNDQyLDY4MCw5MF0sWzgxMiwzODQsOTAsODE4LDM3OCw5MCw4MDUsMzc4LDkwLDgyNiwzODIsOTAsNzk3LDM4Miw5MCw4NTAsNDI0LDkwLDc3NCw0MjQsOTAsODU3LDQ3OCw5MCw3NDcsNDcyLDkwLDg2Miw1MjcsOTAsNzIzLDUxNSw5MCw4MzUsNTE5LDkwLDc4OCw1MTksOTAsODM3LDU5OSw5MCw3ODYsNTk5LDkwLDgzOCw2ODAsOTAsNzg1LDY4MCw5MF1dLFtbMzMxLDM4NCw5MCwzMzgsMzc4LDkwLDMyNSwzNzgsOTAsMzQ2LDM4Miw5MCwzMTcsMzgyLDkwLDM2OSw0MjQsOTAsMjkzLDQyNCw5MCwzNzcsNDc4LDkwLDI4Niw0NzgsOTAsMzgxLDUyNyw5MCwyODEsNTI3LDkwLDM1NSw1MTksOTAsMzA4LDUxOSw5MCwzNTcsNTk5LDkwLDMwNiw1OTksOTAsMzU4LDY4MCw5MCwzMDUsNjgwLDkwXSxbOTQ5LDM4NCw5MCw5NTUsMzc4LDkwLDk0MiwzNzgsOTAsOTYzLDM4Miw5MCw5MzUsMzgyLDkwLDk4Nyw0MjQsOTAsOTExLDQyNCw5MCw5OTQsNDc4LDkwLDkwMyw0NzgsOTAsOTk5LDUyNyw5MCw4OTksNTI3LDkwLDk3Myw1MTksOTAsOTI1LDUxOSw5MCw5NzQsNTk5LDkwLDkyMyw1OTksOTAsOTc1LDY4MCw5MCw5MjIsNjgwLDkwXV0sW1szMzEsMzg0LDkwLDMzOCwzNzgsOTAsMzI1LDM3OCw5MCwzNDYsMzgyLDkwLDMxNywzODIsOTAsMzY5LDQyNCw5MCwyOTMsNDI0LDkwLDM3Nyw0NzgsOTAsMjg2LDQ3OCw5MCwzODEsNTI3LDkwLDI4MSw1MjcsOTAsMzU1LDUxOSw5MCwzMDgsNTE5LDkwLDM1Nyw1OTksOTAsMzA2LDU5OSw5MCwzNTgsNjgwLDkwLDMwNSw2ODAsOTBdLFs5NDksMzg0LDkwLDk1NSwzNzgsOTAsOTQyLDM3OCw5MCw5NjMsMzgyLDkwLDkzNSwzODIsOTAsOTg3LDQyNCw5MCw5MTEsNDI0LDkwLDk5NCw0NzgsOTAsOTAzLDQ3OCw5MCw5OTksNTI3LDkwLDg5OSw1MjcsOTAsOTczLDUxOSw5MCw5MjUsNTE5LDkwLDk3NCw1OTksOTAsOTIzLDU5OSw5MCw5NzUsNjgwLDkwLDkyMiw2ODAsOTBdXSxbWzMzMywzODQsOTAsMzQwLDM3OCw5MCwzMjcsMzc4LDkwLDM0OCwzODIsOTAsMzE5LDM4Miw5MCwzNzEsNDI0LDkwLDI5NSw0MjQsOTAsMzc5LDQ3OCw5MCwyNzAsNDcyLDkwLDM4Myw1MjcsOTAsMjQ4LDUxNiw5MCwzNTcsNTE5LDkwLDMxMCw1MTksOTAsMzU5LDU5OSw5MCwzMDgsNTk5LDkwLDM2MCw2ODAsOTAsMzA3LDY4MCw5MF0sWzk0NywzODQsOTAsOTUzLDM3OCw5MCw5NDAsMzc4LDkwLDk2MSwzODIsOTAsOTMzLDM4Miw5MCw5ODUsNDI0LDkwLDkwOSw0MjQsOTAsMTAxMCw0NzIsOTAsOTAxLDQ3OCw5MCwxMDM2LDUxNCw5MCw4OTcsNTI3LDkwLDk3MSw1MTksOTAsOTIzLDUxOSw5MCw5NzIsNTk5LDkwLDkyMSw1OTksOTAsOTczLDY4MCw5MCw5MjAsNjgwLDkwXV1dfQ";
 
 document.documentElement.classList.add("js");
@@ -28,13 +29,15 @@ const mark = into => { into.replaceChildren(Object.assign(el("span", { class: "p
 document.querySelectorAll("[data-title]").forEach(mark);
 for (const e of document.querySelectorAll('[data-rule="people"]')) e.textContent = RULE_PEOPLE;
 for (const e of document.querySelectorAll('[data-rule="machine"]')) e.textContent = RULE_MACHINE;
+// how many poses the piece catches, as a word, wherever the deck says it
+for (const e of document.querySelectorAll("[data-snaps]")) e.textContent = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][SNAPS] || String(SNAPS);
 
 const slides = [...document.querySelectorAll("#deck > section")];
 // The name sits small in the corner of every slide that does not already say it large.
 for (const s of slides) if (!s.querySelector(".wordmark") && s.id !== "demo") s.prepend(mark(el("p", { class: "corner" })));
 
 // ---- the process slide. Its first two pictures are drawn from a real card -----------------
-// Engage is the camera's view of the two people, moving through the five poses the card
+// Engage is the camera's view of the two people, moving through the poses the card
 // holds. Capture is each of those poses laid over the work it matched.
 const BONES = [[5, 6], [5, 7], [7, 9], [6, 8], [8, 10], [5, 11], [6, 12], [11, 12], [11, 13], [13, 15], [12, 14], [14, 16]];
 const COLORS = ["#ffb000", "#ff4d6d"];                        // the two colors the piece draws its two people in
@@ -57,6 +60,10 @@ const svgOf = (viewBox, ...kids) => { const s = el("svg", { viewBox, "aria-hidde
 const tile = k => { const w = el("div", { class: "work", style: `--k:${k}` }); if (LANDED[k] && LANDED[k].length) w.append(svgOf("0 0 600 600", people2(LANDED[k], 7, { under: true }))); return w; };
 try {
   const card = JSON.parse(atob(SAMPLE.replace(/-/g, "+").replace(/_/g, "/")));
+  // The things that take turns each get an equal share of one loop, 1.8 seconds apiece.
+  const N = card.p.length, slot = 100 / N;
+  $("process").style.setProperty("--n", N);
+  document.head.append(Object.assign(el("style"), { textContent: `@keyframes cyc { 0% { opacity: 0; } 2%, ${(slot - 1).toFixed(2)}% { opacity: 1; } ${(slot + 1).toFixed(2)}%, 100% { opacity: 0; } }` }));
   // 01. A 900 by 600 view. The stand ins' poses sit in a band of the camera picture, moved here to the middle of the view
   const turns = el("g", { class: "cyc" }, NS);
   card.p.forEach((people, k) => { const g = people2(people, 13, { dx: -190, dy: -230 }); g.setAttribute("style", `--k:${k}`); turns.append(g); });
@@ -65,28 +72,28 @@ try {
     el("rect", { class: "ten", x: 60, y: 540, width: 780, height: 18 }, NS));
   view.setAttribute("class", "view");
   $("gEngage").append(view);
-  // 02. On the left the pose as the camera saw it and the five works. On the right the one being read, large
+  // 02. On the left the pose as the camera saw it and the works. On the right the one being read, large
   const cam = el("div", { class: "cam cyc" }), minis = el("div", { class: "minis" }), big = el("div", { class: "big cyc" }), side = el("div", { class: "side" });
   card.p.forEach((people, k) => {
-    const s = svgOf("190 325 900 385", people2(people, 11)); s.setAttribute("style", `--k:${k}`); cam.append(s);
+    const s = svgOf("190 315 900 385", people2(people, 11)); s.setAttribute("style", `--k:${k}`); cam.append(s);
     minis.append(tile(k)); big.append(tile(k));
   });
   side.append(cam, minis);
   $("gCapture").append(side, big);
 } catch (e) { console.error(e); }
 
-// 03. The act of the collage. Five sheets, one for each work, pasted down one over the other.
+// 03. The act of the collage. A sheet for each work, pasted down one over the other.
 // Then the poster shows through holes that open from where the two people stood. Each hole
 // has a ragged edge, and a slightly larger white one under it, the inside of the torn paper.
 // A hole is a shape cut out of a copy of the poster (clip-path), opened from a point.
 {
   const W = 1500, H = 1000, act = el("div", { class: "act", "aria-hidden": "true" });
-  // where each sheet is pasted. Fanned, so every one of the five still shows
-  const SPOTS = [[40, 30, -5], [370, 250, 4], [90, 250, -3], [380, 20, 6], [200, 130, 0]], SW = 1100, SH = 733;
+  // where each sheet is pasted. Fanned, so every one of them still shows. The last one lands in the middle
+  const SPOTS = [[40, 30, -5], [370, 250, 4], [90, 250, -3], [380, 20, 6], [30, 140, 3], [330, 110, -4], [150, 40, 2], [260, 240, -1]].slice(0, Math.max(1, LANDED.length - 1)).concat([[200, 130, 0]]), SW = 1100, SH = 733;
   const board = svgOf(`0 0 ${W} ${H}`, ...SPOTS.map(([x, y, turn], k) => {
     const place = el("g", { transform: `translate(${x} ${y}) rotate(${turn} ${SW / 2} ${SH / 2})` }, NS), paste = el("g", { class: "paste", style: `--k:${k}` }, NS);
     const crop = el("svg", { x: 12, y: 12, width: SW - 24, height: SH - 24, viewBox: `${k * 600} 0 600 600`, preserveAspectRatio: "xMidYMid slice" }, NS);
-    crop.append(el("image", { href: "present-works.jpg", width: 3000, height: 600 }, NS));
+    crop.append(el("image", { href: "present-works.jpg", width: LANDED.length * 600, height: 600 }, NS));
     paste.append(el("rect", { x: 10, y: 14, width: SW, height: SH, fill: "rgba(0,0,0,.45)" }, NS), el("rect", { width: SW, height: SH, fill: "#f4f2ee" }, NS), crop);
     place.append(paste); return place;
   }));
@@ -215,9 +222,13 @@ live.addEventListener("load", () => {
   // move the deck, and Escape hands the keyboard back.
   try {
     live.contentWindow.addEventListener("keydown", e => {
-      if (e.key === "PageDown") { e.preventDefault(); next(); } else if (e.key === "PageUp") { e.preventDefault(); back(); }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // A click on the demo puts the keyboard inside the frame. The arrow and page keys still belong to the deck, so
+      // they are taken here before the piece sees them, and the keyboard is handed back to the deck as it moves on.
+      const fwd = e.key === "PageDown" || e.key === "ArrowRight" || e.key === "ArrowDown", bwd = e.key === "PageUp" || e.key === "ArrowLeft" || e.key === "ArrowUp";
+      if (fwd || bwd) { e.preventDefault(); e.stopImmediatePropagation(); try { live.blur(); window.focus(); } catch { /* nothing to hand back */ } if (fwd) next(); else back(); }
       else if (e.key === "Escape") { $("againBtn").focus({ preventScroll: true }); }
-    });
+    }, true);
   } catch { /* another site. The frame keeps its own keys */ }
 });
 // The piece writes a finished card into its own address (#c=...). That address is the share

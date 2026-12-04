@@ -2,7 +2,7 @@
 // two people are drawn beside it as wire figures in two colors taken from the work, and
 // what Claude said the bodies are doing sits under the title. One design, drawn on a canvas,
 // for the print page (postcard.html) and for the web page (web.html) alike.
-import { RULE_PEOPLE, PLACE } from "./piece.js?v=1796341641";
+import { RULE_PEOPLE, PLACE } from "./piece.js?v=1796401140";
 
 const FONT = `"Helvetica Neue", Helvetica, Arial, sans-serif`;
 const INK = "#111", SOFT = "#6f6b64";
@@ -122,7 +122,7 @@ export async function drawCardBack(snaps, { W, H, safe, paper = "#ffffff", place
   drawLines(ctx, left, x0, gy1 + 8 * u + fs, fs, flh, SOFT);
   ctx.font = mono(10 * u); ctx.fillStyle = SOFT; ctx.fillText(key, x1 - keyW, gy1 + 8 * u + fs);
 
-  // the cells. Six works, three over three, is the usual card. A card with five leaves the last cell open. More works get more columns
+  // the cells. Five works and a sixth cell to sign in, three over three, is the usual card. More works get more columns
   const rows = snaps.filter(sn => sn.work), n = rows.length;
   const cols = n <= 6 ? 3 : n <= 8 ? 4 : 5, nr = Math.max(2, Math.ceil(n / cols));
   const cw = w / cols, ch = (gy1 - gy0) / nr, k = 3 / cols;          // k shrinks the type when there are more columns
@@ -134,11 +134,21 @@ export async function drawCardBack(snaps, { W, H, safe, paper = "#ffffff", place
     if (row < nr - 1) rule(cx, cy + ch, cx + cw, cy + ch, 1 * u);
     const ix = cx + (col ? 16 * u * k : 0), iw = cw - (col ? 16 * u * k : 0) - (col < cols - 1 ? 16 * u * k : 0);
     const sn = rows[i], num = String(i + 1).padStart(2, "0"), iy = cy + 14 * u + 13 * u * k;
-    if (!sn && i > n) continue;                                      // only the first spare cell is marked open
-    ctx.font = mono(13 * u * k, "500"); ctx.fillStyle = sn ? COBALT : SOFT; ctx.fillText(num, ix, iy);
-    const when = sn ? (sn.t != null ? `${Math.round(sn.t / 1000)} s` : "") : "open";
+    if (!sn && i > n) continue;                                      // only the first spare cell is used
+    ctx.font = mono(13 * u * k, "500"); ctx.fillStyle = COBALT; ctx.fillText(num, ix, iy);
+    const when = sn ? (sn.t != null ? `${Math.round(sn.t / 1000)} s` : "") : "signed";
     ctx.font = mono(11 * u * k); ctx.fillStyle = SOFT; ctx.fillText(when, ix + iw - ctx.measureText(when).width, iy);
-    if (!sn) continue;
+    if (!sn) {                                                       // the spare cell. A line for each person to sign, by hand, once it is printed
+      const who = Math.min(2, Math.max(1, ...rows.map(r => (r.people || []).length))), size = 14 * u * k, small = 10.5 * u * k;
+      const top = iy + 9 * u, bottom = cy + ch - 14 * u - small * 2.6, gap = (bottom - top) / who;
+      for (let p = 0; p < who; p++) {
+        const ly = top + gap * (p + 1) - gap * 0.16;
+        ctx.font = font("", size * 1.5); ctx.fillStyle = INK; ctx.fillText("\u00d7", ix, ly - 5 * u * k);
+        rule(ix, ly, ix + iw, ly, 1.4 * u);
+      }
+      drawLines(ctx, wrap(ctx, [{ t: who > 1 ? "Signed by the two who made it." : "Signed by the one who made it.", f: "bold" }], iw, size), ix, cy + ch - 14 * u - small * 0.9, size, size * 1.22);
+      continue;
+    }
 
     const size = 14 * u * k, lh = size * 1.22, small = 10.5 * u * k, slh = small * 1.25, w0 = sn.work;
     const artist = wrap(ctx, [{ t: w0.artist || "Unknown artist", f: "bold" }], iw, size).slice(0, 1);
