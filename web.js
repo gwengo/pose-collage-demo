@@ -2,10 +2,10 @@
 // caught comes from engine.js, the poster from collage.js, the back of the card from
 // card.js and the wording from piece.js. With ?install=1 the same page runs the
 // installation and tells the projector view what to show.
-import { TITLE, SNAPS, COUNT, stampOf } from "./piece.js?v=1796402013";
-import { Engine, loadCollection, focusOf } from "./engine.js?v=1796402013";
-import { drawCardBack, drawWire } from "./card.js?v=1796402013";
-import { explain, drawDotted } from "./why.js?v=1796402013";
+import { TITLE, SNAPS, COUNT, stampOf } from "./piece.js?v=1796403209";
+import { Engine, loadCollection, focusOf } from "./engine.js?v=1796403209";
+import { drawCardBack, drawWire } from "./card.js?v=1796403209";
+import { explain, drawDotted } from "./why.js?v=1796403209";
 
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
 const ON_THIS_MACHINE = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
@@ -155,7 +155,7 @@ async function makeCard(snaps) {
 // people is how many stood there (1 or 2). The poster is the torn poster with each sheet slid so its subject shows (layout "pose" in collage.js).
 async function showCard(snaps, serial, made, still = () => true, shared = false, { people = 2 } = {}) {
   const rules = { layout: "pose", cutall: true, stamp: stampOf(serial, made), local: LOCAL };
-  const { renderCollage } = await import("./collage.js?v=1796402013");
+  const { renderCollage } = await import("./collage.js?v=1796403209");
   const out = await renderCollage(snaps, rules);
   if (!out) return false;
   if (!still()) return;                                     // they started over while it was being made
@@ -398,7 +398,7 @@ async function start(solo = false) {
   if (mine !== run) { eng.stop(); return; }
   btns.forEach(b => { b.disabled = false; }); $("whoNote").textContent = WHO_NOTE; $("startBtn").textContent = START;
   $("cam").classList.toggle("mirror", eng.mirrored);
-  $("camBtn").hidden = SIM || eng.cams.length < 2;
+  $("camBtn").hidden = SIM || eng.cams.length < 2; camName();
   $("goBtn").textContent = solo ? "Start without reaching" : "Start without touching";
   slots(); screen("live"); land("say");
 }
@@ -406,7 +406,9 @@ async function start(solo = false) {
 $("startBtn").addEventListener("click", () => { if (SIM || Q.has("solo")) start(Q.has("solo")); else { screen("who"); $("whoQ").focus(); } });
 $("twoBtn").addEventListener("click", () => start(false));
 $("oneBtn").addEventListener("click", () => start(true));
-$("camBtn").addEventListener("click", () => engine.nextCamera().then(() => $("cam").classList.toggle("mirror", engine.mirrored)).catch(() => {}));
+// The button says which camera is in use, so it is plain whether the phone or the computer is looking
+const camName = () => { if (engine) $("camBtn").textContent = `Switch camera (now ${engine.cameraName().replace(/\s*\([0-9a-f:]+\)\s*$/i, "")})`; };
+$("camBtn").addEventListener("click", () => { $("camBtn").textContent = "Switching camera"; engine.nextCamera().then(() => $("cam").classList.toggle("mirror", engine.mirrored)).catch(() => {}).then(camName); });
 $("demo").hidden = SIM;
 // which build of the site this is, so anyone testing can tell they are on the latest (set by build/make_site.sh)
 if (window.__v) $("ver").textContent = `Version of ${new Date(+window.__v * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}.`;

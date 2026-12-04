@@ -22,9 +22,9 @@
 //   done(snaps)            all of them. The page makes the collage
 //   left()                 after a finished encounter, everyone has walked away
 //   status(text)           trouble worth showing
-import { buildIndex, match, classifyGesture, bodyFrame, pairGeometry, mirrorPerson, KP_CONF } from "./matcher.js?v=1796402013";
-import { createDetector } from "./detect.js?v=1796402013";
-import { SNAPS, EVERY, HOLD, PAUSE } from "./piece.js?v=1796402013";
+import { buildIndex, match, classifyGesture, bodyFrame, pairGeometry, mirrorPerson, KP_CONF } from "./matcher.js?v=1796403209";
+import { createDetector } from "./detect.js?v=1796403209";
+import { SNAPS, EVERY, HOLD, PAUSE } from "./piece.js?v=1796403209";
 
 // One pose model for the page, however many times the camera is started. Loading two at once breaks the
 // first, and one is all that is ever needed. Only one picture is read at a time, whoever asks.
@@ -200,7 +200,19 @@ export class Engine {
   cameraName() { return (this.cams.find(d => d.deviceId === this.camId) || {}).label || "this camera"; }
   async openCamera(deviceId) {
     const size = { width: { ideal: 1280 }, height: { ideal: 720 } }, v = this.video;
-    const stream = await navigator.mediaDevices.getUserMedia({ video: deviceId ? { ...size, deviceId: { exact: deviceId } } : { ...size, facingMode: "user" }, audio: false });
+    const ask = video => navigator.mediaDevices.getUserMedia({ video, audio: false });
+    let stream = null;
+    if (deviceId) {
+      // A named camera. Safari gives out one camera at a time, and a phone used as a webcam takes a moment to wake.
+      // So the camera in use is let go first, and the one asked for is tried a few times, the last time with no size
+      // asked for. If it never answers, the usual camera comes back so the picture is not left black.
+      if (v.srcObject) { v.srcObject.getTracks().forEach(t => t.stop()); v.srcObject = null; }
+      let err = null;
+      for (const c of [{ ...size, deviceId: { exact: deviceId } }, { ...size, deviceId: { exact: deviceId } }, { deviceId: { exact: deviceId } }]) {
+        try { stream = await ask(c); break; } catch (e) { err = e; console.warn("camera did not open, trying again", e); await new Promise(r => setTimeout(r, 900)); }
+      }
+      if (!stream) { stream = await ask({ ...size, facingMode: "user" }).catch(() => null); if (!stream) throw err; }
+    } else stream = await ask({ ...size, facingMode: "user" });
     if (this.dead) { stream.getTracks().forEach(t => t.stop()); throw new Error('stopped while the camera was opening'); }      // the visitor went back before the camera answered
     if (v.srcObject) v.srcObject.getTracks().forEach(t => t.stop());
     v.srcObject = stream; this.mirrored = true;
@@ -212,8 +224,10 @@ export class Engine {
   // The next camera the computer has. A phone used as a webcam is one of them. The choice is remembered.
   async nextCamera() {
     await this.listCameras().catch(() => {});
-    if (this.cams.length < 2) return false;
-    const next = this.cams[(this.cams.findIndex(d => d.deviceId === this.camId) + 1) % this.cams.length];
+    // a phone also offers a second camera that looks down at the desk. It is never what is wanted here
+    const cams = this.cams.filter(d => d.deviceId === this.camId || !/desk view/i.test(d.label));
+    if (cams.length < 2) return false;
+    const next = cams[(cams.findIndex(d => d.deviceId === this.camId) + 1) % cams.length];
     await this.openCamera(next.deviceId);
     try { localStorage.setItem("gesture.cam", next.label); } catch { /* private window */ }
     return true;
@@ -223,7 +237,8 @@ export class Engine {
     if (!this.sim) {
       await this.openCamera(null);
       let saved = null; try { saved = localStorage.getItem("gesture.cam"); } catch { /* private window */ }
-      const pick = cam ? this.cams.find(d => d.label.toLowerCase().includes(cam.toLowerCase())) : this.cams.find(d => d.label && d.label === saved);
+      const real = this.cams.filter(d => !/desk view/i.test(d.label));
+      const pick = cam ? real.find(d => d.label.toLowerCase().includes(cam.toLowerCase())) : real.find(d => d.label && d.label === saved);
       if (pick && pick.deviceId !== this.camId) await this.openCamera(pick.deviceId).catch(() => {});
       const det = await poseModel(this.model, this.backend);
       if (this.dead) throw new Error('stopped while the pose model was loading');

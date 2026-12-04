@@ -2,7 +2,7 @@
 // the demo at the end. Nothing about the piece is written here. The title and the two rules
 // are read from piece.js, the poses on slide nine are the ones in a real card, and the demo
 // is the piece's own page in a frame.
-import { TITLE, RULE_PEOPLE, RULE_MACHINE, SNAPS } from "./piece.js?v=1796402013";
+import { TITLE, RULE_PEOPLE, RULE_MACHINE, SNAPS } from "./piece.js?v=1796403209";
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search);
 // ?hosted=1 makes this machine behave like the public site, for trying a built copy before it is pushed.
