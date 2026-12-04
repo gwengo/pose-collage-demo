@@ -88,7 +88,11 @@ mark { color: var(--hi-ink); background: linear-gradient(var(--hi), var(--hi)) n
 .team li { text-align: left; border-top: calc(var(--b) * 2) solid var(--ink); padding-top: calc(var(--u) * 1.3); }
 .team b { display: block; font-size: calc(var(--u) * 5.2); line-height: 1; font-weight: 800; letter-spacing: -.045em; white-space: nowrap; }
 .team span { display: block; margin-top: calc(var(--u) * 1); font: 500 calc(var(--u) * 1.9) var(--mono); letter-spacing: .1em; text-transform: uppercase; }
-.url { font: 500 calc(var(--u) * 2.8) var(--mono); background: var(--ink); color: #fff; padding: .5em .9em; width: auto; }
+/* the last slide. The name small at the top, the film in the middle with the paper all round it */
+#thanks { padding-top: calc(var(--u) * 2.4); padding-bottom: calc(var(--u) * 2.4); gap: calc(var(--u) * 1.8); }
+#thanks .wordmark { font-size: calc(var(--u) * 4.8); }
+#thanks .pre { font-size: calc(var(--u) * 3.6); line-height: 1; }
+#film { display: block; width: calc(var(--u) * 62); height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: var(--ink); border: var(--b) solid var(--ink); }
 
 /* the prompt. Two ends and the line between them */
 .conduit { display: block; height: calc(var(--u) * 3); overflow: visible; }
@@ -416,17 +420,17 @@ section > .corner { z-index: 2; }
 
 <!-- 11. back to the mission -->
 
-<!-- 12. thank you -->
+<!-- 12. thank you. The film of people using the piece plays by itself here, with no sound, and starts over when it ends -->
 <section id="thanks" class="center" aria-label="Thank you">
   <div class="decor" aria-hidden="true">
     <img src="accents/kuniyoshi-plant.png"     style="left:4%;top:7%;width:13%;transform:rotate(-4deg)">
     <img src="accents/blossfeldt-acanthus.png" style="right:6%;top:6%;width:10%;transform:rotate(6deg)">
-    <img src="accents/kuniyoshi-bowl.png"      style="right:3%;bottom:9%;width:17%;transform:rotate(-3deg)">
+    <img src="accents/kuniyoshi-bowl.png"      style="right:1%;bottom:7%;width:16%;transform:rotate(-3deg)">
     <img src="accents/aubry-leaves.png"        style="left:-3%;bottom:-11%;width:18%;transform:rotate(8deg)">
   </div>
-  <h2 class="wordmark" data-title style="font-size: calc(var(--u) * 12)" tabindex="-1"><span class="pose">Pose</span> <span class="modern">Modern</span></h2>
+  <h2 class="wordmark" data-title tabindex="-1"><span class="pose">Pose</span> <span class="modern">Modern</span></h2>
+  <video id="film" src="present-thanks.mp4" poster="present-thanks.jpg" width="1920" height="1080" muted loop playsinline disablepictureinpicture preload="none" aria-label="People striking poses, the artworks they matched, and the collages they made"></video>
   <p class="pre">Thank you.</p>
-  <p class="url">pcybriwsky.github.io/pose-collage-demo</p>
 </section>
 
 <!-- after the last beat. The piece itself, with two stand in figures and no camera -->
@@ -456,6 +460,24 @@ section > .corner { z-index: 2; }
     });
     d.getElementById("deck").addEventListener("click", function (e) { if (!window.deckReady && !e.target.closest("a, button, iframe, video")) show(i + 1); });
   }, 60); });
+})();
+</script>
+<script>
+// The film on the last slide. It starts from the top each time the slide opens, stops when the slide is left, and is
+// fetched a little after the deck opens so it is ready by then. Muted, because a browser only lets a silent film start itself.
+(function () {
+  var slide = document.getElementById("thanks"), film = document.getElementById("film"), on = false;
+  film.muted = true;
+  function play() { var p = film.play(); if (p) p.catch(function () {}); }
+  function check() {
+    var now = slide.classList.contains("on"); if (now === on) return; on = now;
+    if (on) { film.preload = "auto"; if (film.currentTime) film.currentTime = 0; play(); } else film.pause();
+  }
+  new MutationObserver(check).observe(slide, { attributes: true, attributeFilter: ["class"] }); check();
+  // A browser that stops it anyway (low power, a tab in the background) gets another go at the next press or return.
+  ["keydown", "pointerdown"].forEach(function (e) { addEventListener(e, function () { if (on && film.paused) play(); }); });
+  document.addEventListener("visibilitychange", function () { if (on && !document.hidden && film.paused) play(); });
+  addEventListener("load", function () { setTimeout(function () { film.preload = "auto"; }, 8000); });
 })();
 </script>
 <script>window.__v="1796403826";fetch("version.json?t="+Date.now()).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.__v&&!sessionStorage.getItem("v"+j.v)){sessionStorage.setItem("v"+j.v,1);var u=new URL(location.href);u.searchParams.set("v",j.v);location.replace(u)}}).catch(function(){})</script><script type="module" src="present.js?v=1796403826"></script>
