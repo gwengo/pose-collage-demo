@@ -269,7 +269,7 @@ section > .corner { z-index: 2; }
 
 <!-- 1. hello -->
 <section id="hello" class="center" aria-label="Hello. Pose Modern, by Pete Cybriwsky and Gwen Goins">
-  <h1 class="wordmark" data-title style="--d:.45s" tabindex="-1"></h1>
+  <h1 class="wordmark" data-title style="--d:.45s" tabindex="-1"><span class="pose">Pose</span> <span class="modern">Modern</span></h1>
   <ul class="team">
     <li><b>Pete Cybriwsky</b><span>Creative tech</span></li>
     <li><b>Gwen Goins</b><span>Collage</span></li>
@@ -316,7 +316,7 @@ section > .corner { z-index: 2; }
   <p class="kick lead" tabindex="-1">So we built</p>
   <div class="two" style="grid-template-columns: 1fr 1.2fr">
     <div>
-      <h2 class="wordmark mid" data-title style="--d:.3s"></h2>
+      <h2 class="wordmark mid" data-title style="--d:.3s"><span class="pose">Pose</span> <span class="modern">Modern</span></h2>
       <p class="sub what">A distributed collaging experience with MoMA's collection in the public domain.</p>
       <p class="tags"><span class="tag">In person</span><span class="tag">Online</span></p>
     </div>
@@ -347,8 +347,8 @@ section > .corner { z-index: 2; }
 
 <!-- 8. the two rules, from piece.js -->
 <section id="rules" class="split" aria-label="The two rules">
-  <div class="l"><p class="name" tabindex="-1">A rule for two people</p><p class="rule" data-rule="people"></p></div>
-  <div class="r blue"><p class="name">A rule for the machine</p><p class="rule" data-rule="machine"></p></div>
+  <div class="l"><p class="name" tabindex="-1">A rule for two people</p><p class="rule" data-rule="people">Connect with the other person for ten seconds.</p></div>
+  <div class="r blue"><p class="name">A rule for the machine</p><p class="rule" data-rule="machine">For each pose, find the work in MoMA's collection that stands the same way. Tear them into one poster.</p></div>
   <i class="seam" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M8 50h76M54 18l32 32-32 32"/></svg></i>
 </section>
 
@@ -419,7 +419,7 @@ section > .corner { z-index: 2; }
     <img src="accents/kuniyoshi-bowl.png"      style="right:3%;bottom:9%;width:17%;transform:rotate(-3deg)">
     <img src="accents/aubry-leaves.png"        style="left:-3%;bottom:-11%;width:18%;transform:rotate(8deg)">
   </div>
-  <h2 class="wordmark" data-title style="font-size: calc(var(--u) * 12)" tabindex="-1"></h2>
+  <h2 class="wordmark" data-title style="font-size: calc(var(--u) * 12)" tabindex="-1"><span class="pose">Pose</span> <span class="modern">Modern</span></h2>
   <p class="pre">Thank you.</p>
   <p class="url">pcybriwsky.github.io/pose-collage-demo</p>
 </section>
@@ -432,6 +432,27 @@ section > .corner { z-index: 2; }
 <span id="clock" hidden></span>
 <p class="sr" id="sr" aria-live="polite"></p>
 
-<script type="module" src="present.js"></script>
+<script>
+// A safety net. If the deck's own script does not arrive or cannot run, the page would be one long scroll. This small
+// part needs nothing else. It turns the page into slides and moves them with the arrow keys, the page keys, space or a
+// click. The deck's script says so when it has started (window.deckReady), and then this part stands down.
+(function () {
+  var d = document; d.documentElement.classList.add("js");
+  d.addEventListener("DOMContentLoaded", function () { setTimeout(function () {
+    if (window.deckReady) return;
+    var s = [].slice.call(d.querySelectorAll("#deck > section")), i = 0;
+    s.forEach(function (x, k) { if ("#" + x.id === location.hash) i = k; });
+    [].forEach.call(d.querySelectorAll(".beat, .step"), function (x) { x.setAttribute("data-state", "done"); });
+    function show(k) { i = Math.max(0, Math.min(s.length - 1, k)); s.forEach(function (x, n) { x.classList.toggle("on", n === i); }); try { history.replaceState(null, "", "#" + s[i].id); } catch (e) {} }
+    show(i);
+    addEventListener("keydown", function (e) {
+      if (window.deckReady || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (/^(ArrowRight|ArrowDown|PageDown| )$/.test(e.key)) { e.preventDefault(); show(i + 1); } else if (/^(ArrowLeft|ArrowUp|PageUp)$/.test(e.key)) { e.preventDefault(); show(i - 1); }
+    });
+    d.getElementById("deck").addEventListener("click", function (e) { if (!window.deckReady && !e.target.closest("a, button, iframe, video")) show(i + 1); });
+  }, 60); });
+})();
+</script>
+<script>window.__v="1796402013";fetch("version.json?t="+Date.now()).then(function(r){return r.json()}).then(function(j){if(j.v&&j.v!==window.__v&&!sessionStorage.getItem("v"+j.v)){sessionStorage.setItem("v"+j.v,1);var u=new URL(location.href);u.searchParams.set("v",j.v);location.replace(u)}}).catch(function(){})</script><script type="module" src="present.js?v=1796402013"></script>
 </body>
 </html>

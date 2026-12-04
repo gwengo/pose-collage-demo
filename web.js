@@ -2,10 +2,10 @@
 // caught comes from engine.js, the poster from collage.js, the back of the card from
 // card.js and the wording from piece.js. With ?install=1 the same page runs the
 // installation and tells the projector view what to show.
-import { TITLE, SNAPS, COUNT, stampOf } from "./piece.js?v=1796401140";
-import { Engine, loadCollection, focusOf } from "./engine.js?v=1796401140";
-import { drawCardBack, drawWire } from "./card.js?v=1796401140";
-import { explain, drawDotted } from "./why.js?v=1796401140";
+import { TITLE, SNAPS, COUNT, stampOf } from "./piece.js?v=1796402013";
+import { Engine, loadCollection, focusOf } from "./engine.js?v=1796402013";
+import { drawCardBack, drawWire } from "./card.js?v=1796402013";
+import { explain, drawDotted } from "./why.js?v=1796402013";
 
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
 const ON_THIS_MACHINE = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
@@ -155,7 +155,7 @@ async function makeCard(snaps) {
 // people is how many stood there (1 or 2). The poster is the torn poster with each sheet slid so its subject shows (layout "pose" in collage.js).
 async function showCard(snaps, serial, made, still = () => true, shared = false, { people = 2 } = {}) {
   const rules = { layout: "pose", cutall: true, stamp: stampOf(serial, made), local: LOCAL };
-  const { renderCollage } = await import("./collage.js?v=1796401140");
+  const { renderCollage } = await import("./collage.js?v=1796402013");
   const out = await renderCollage(snaps, rules);
   if (!out) return false;
   if (!still()) return;                                     // they started over while it was being made

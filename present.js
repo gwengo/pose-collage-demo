@@ -2,7 +2,7 @@
 // the demo at the end. Nothing about the piece is written here. The title and the two rules
 // are read from piece.js, the poses on slide nine are the ones in a real card, and the demo
 // is the piece's own page in a frame.
-import { TITLE, RULE_PEOPLE, RULE_MACHINE, SNAPS } from "./piece.js?v=1796401140";
+import { TITLE, RULE_PEOPLE, RULE_MACHINE, SNAPS } from "./piece.js?v=1796402013";
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search);
 // ?hosted=1 makes this machine behave like the public site, for trying a built copy before it is pushed.
@@ -273,3 +273,5 @@ if (!ON_THIS_MACHINE) setTimeout(() => { for (const f of ["index.json", "shapes.
 go(fromHash(), { quiet: true });
 // ?step=3 opens a stepped slide at that step, for a link or a screenshot.
 if (Q.get("step")) setStep(slides[at], Math.max(1, Math.min(stepsOf(slides[at]), +Q.get("step") || 1)));
+// The deck is up. The safety net in present.html stands down.
+window.deckReady = true;

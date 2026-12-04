@@ -22,9 +22,9 @@
 //   done(snaps)            all of them. The page makes the collage
 //   left()                 after a finished encounter, everyone has walked away
 //   status(text)           trouble worth showing
-import { buildIndex, match, classifyGesture, bodyFrame, pairGeometry, mirrorPerson, KP_CONF } from "./matcher.js?v=1796401140";
-import { createDetector } from "./detect.js?v=1796401140";
-import { SNAPS, EVERY, HOLD, PAUSE } from "./piece.js?v=1796401140";
+import { buildIndex, match, classifyGesture, bodyFrame, pairGeometry, mirrorPerson, KP_CONF } from "./matcher.js?v=1796402013";
+import { createDetector } from "./detect.js?v=1796402013";
+import { SNAPS, EVERY, HOLD, PAUSE } from "./piece.js?v=1796402013";
 
 // One pose model for the page, however many times the camera is started. Loading two at once breaks the
 // first, and one is all that is ever needed. Only one picture is read at a time, whoever asks.
