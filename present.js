@@ -214,13 +214,18 @@ function fit() {
 new ResizeObserver(fit).observe(screen);
 
 // Each has a new address each time, so the page starts over and does not just scroll to a card
-function load(query, hash) { started = true; showFilm(false); live.src = pieceAt(`${query}run=${runs++}`, hash); setCard(null); $("againBtn").textContent = making ? "Back to the finished card" : "Run the ten seconds"; }
+function load(query, hash) { started = true; screen.classList.toggle("wait", !making); showFilm(false); live.src = pieceAt(`${query}run=${runs++}`, hash); setCard(null); $("againBtn").textContent = making ? "Back to the finished card" : "Run the ten seconds"; }
 function run() { making = true; load("sim=1&auto=1&"); }
 function finished() { making = false; load("", `#c=${SAMPLE}`); }
 // The piece puts the keyboard on its card when the card is ready. While another slide is showing, the deck takes it back
 function keep() { if (slides[at].id !== "demo" && document.activeElement === live) { live.blur(); window.focus(); } }
 addEventListener("blur", () => setTimeout(keep));
 live.addEventListener("load", () => {
+  // The frame is uncovered once the card is on it, and not before
+  try {
+    const body = live.contentDocument.body, ready = () => { if (body.dataset.screen === "result") screen.classList.remove("wait"); };
+    new live.contentWindow.MutationObserver(ready).observe(body, { attributes: true, attributeFilter: ["data-screen"] }); ready();
+  } catch { screen.classList.remove("wait"); }
   // Same site, so the deck can hear keys pressed inside the frame. A clicker's page keys still
   // move the deck, and Escape hands the keyboard back.
   try {
@@ -261,6 +266,7 @@ function demoOn() {
 function demoOff() { clearInterval(watching); if (!rec.paused) rec.pause(); }
 
 function showFilm(on) {
+  if (on) screen.classList.remove("wait");
   filmed = on; rec.hidden = !on; live.hidden = on;
   if (on) { live.src = "about:blank"; rec.currentTime = 0; rec.play().catch(() => {}); } else rec.pause();
   if (!$("recBtn").disabled) $("recBtn").textContent = on ? "Back to the live demo" : "Play the recording";
